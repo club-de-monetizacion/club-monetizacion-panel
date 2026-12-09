@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireSession } from "@/lib/auth-helpers";
+import { requireAdmin, requireSesionDesafios } from "@/lib/auth-helpers";
 import {
   RED_INFO,
   REDES,
@@ -113,7 +113,7 @@ async function concederAlcanzados(perfilId: string): Promise<LogroNuevo[]> {
 }
 
 async function miPerfil() {
-  const session = await requireSession();
+  const session = await requireSesionDesafios();
   // En mantenimiento solo el equipo escribe: nadie anota cifras mientras se hacen cambios.
   if (session.user.role !== "ADMIN" && (await estadoMantenimiento()).activo) {
     throw new Error("Desafíos está en mantenimiento. Vuelve a intentarlo en un rato.");

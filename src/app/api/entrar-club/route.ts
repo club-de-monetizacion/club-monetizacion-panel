@@ -63,7 +63,9 @@ export async function GET(req: NextRequest) {
     const otra = reintento(aqui, origen, volver);
     return otra ? ir(otra) : noDisponible(volver);
   }
-  if (!papelEnTareas(club.quien.rol)) return ir(CLUB);
+  // Sin papel aquí (un alumno sin verificar) vuelve al Club. Un creador verificado
+  // entra, pero solo a Desafíos (el portero de `src/auth.ts` lo lleva allí).
+  if (!papelEnTareas(club.quien.rol, club.quien.verificada)) return ir(CLUB);
 
   try {
     // `authorize` vuelve a preguntar, pero la respuesta ya está en memoria.

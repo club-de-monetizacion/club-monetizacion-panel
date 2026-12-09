@@ -27,7 +27,14 @@ export const NOMBRE = "club_nom";
    nunca al Club de verdad desde una prueba. */
 const PUERTA = process.env.CLUB_SESION_URL || CLUB + "/api/sesion";
 
-export type QuienDelClub = { email: string; nombre: string; foto: string; rol: string };
+export type QuienDelClub = {
+  email: string;
+  nombre: string;
+  foto: string;
+  rol: string;
+  /** Un admin del Club verificó su cuenta (la palomita azul). Abre Desafíos a los miembros. */
+  verificada: boolean;
+};
 
 export type RespuestaClub =
   | { estado: "dentro"; quien: QuienDelClub }
@@ -78,7 +85,7 @@ export async function preguntaAlClub(valor: string, esperaMs = 4000): Promise<Re
       return { estado: "sin-respuesta" };
     } else {
       const d = (await res.json()) as {
-        usuario?: { email?: string; nombre?: string; foto?: string; rol?: string } | null;
+        usuario?: { email?: string; nombre?: string; foto?: string; rol?: string; verificada?: boolean } | null;
       };
       const u = d?.usuario;
       r = u?.email
@@ -89,6 +96,7 @@ export async function preguntaAlClub(valor: string, esperaMs = 4000): Promise<Re
               nombre: String(u.nombre ?? "").trim(),
               foto: String(u.foto ?? "").trim(),
               rol: String(u.rol ?? "miembro"),
+              verificada: u.verificada === true,
             },
           }
         : { estado: "fuera" };
@@ -103,14 +111,20 @@ export async function preguntaAlClub(valor: string, esperaMs = 4000): Promise<Re
 }
 
 /**
- * Quién entra a tareas: solo el equipo. Propietario, admin y equipo del Club son
- * ADMIN aquí; cualquier otro papel (un alumno) no tiene nada que hacer en los
- * tableros internos y vuelve al Club.
+ * Quién entra a tareas y con qué papel. Propietario, admin y equipo del Club son ADMIN
+ * aquí: todo. Un miembro con la cuenta **verificada** es MIEMBRO: solo Desafíos (lo
+ * encierra `authorized` en `src/auth.ts`, `requireSession` en las acciones y cada ruta
+ * de la API). Cualquier otro (sin verificar) no entra y vuelve al Club.
+ * César, 9 dic 2026: Desafíos es para «admins y cuentas verificadas».
  */
-export function papelEnTareas(rolDelClub: string): "ADMIN" | null {
+export function papelEnTareas(rolDelClub: string, verificada = false): "ADMIN" | "MIEMBRO" | null {
   const r = String(rolDelClub || "").toLowerCase();
-  return r === "propietario" || r === "admin" || r === "equipo" ? "ADMIN" : null;
+  if (r === "propietario" || r === "admin" || r === "equipo") return "ADMIN";
+  return verificada ? "MIEMBRO" : null;
 }
+
+/** Lo único que ve un MIEMBRO (un creador verificado del Club). */
+export const SOLO_DESAFIOS = "/desafios";
 
 /** El acceso del Club, que al entrar te devuelve aquí (su `?volver=`). */
 export function aEntrarEnElClub(volver: string): string {

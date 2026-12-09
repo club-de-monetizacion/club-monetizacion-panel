@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { CLUB } from "@/lib/club-sso";
 import { ArrowLeft, Compass, Gamepad2, LogOut, Shirt, ShieldCheck, Target, Trophy, UserRound, Users, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -89,24 +89,29 @@ export function DesafiosNav({
         {!demo && (
           /* El `hidden` va en el envoltorio: `.btn-fantasma` fija su propio `display` y,
              al no estar en una capa de Tailwind, le gana a `hidden` si van juntos. */
+          /* Desafíos se abre desde la portada del Club: se vuelve allí. */
           <span className="hidden xl:block">
-            <Link href="/" className="btn-fantasma h-8 px-3 text-xs whitespace-nowrap">
-              <ArrowLeft className="h-3.5 w-3.5" /> Panel del equipo
-            </Link>
+            <a href={CLUB} className="btn-fantasma h-8 px-3 text-xs whitespace-nowrap">
+              <ArrowLeft className="h-3.5 w-3.5" /> Volver al Club
+            </a>
           </span>
         )}
         {demo && <span className="chip chip-oro whitespace-nowrap">Demo</span>}
         {!demo && usuario && (
           <>
             <Avatar src={usuario.foto} name={usuario.nombre} email={usuario.correo} size={32} />
-            <button
-              onClick={() => signOut({ redirectTo: "/login" })}
-              className="focus-ring rounded-md p-1.5 text-[var(--ink-3)] hover:bg-white/5 hover:text-white"
-              aria-label="Salir"
-              title="Salir"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            {/* Salir es salir de todo el Club, como en el resto de herramientas
+                (`/api/salir-club` borra las cookies del Club y las de aquí). */}
+            <form method="post" action="/api/salir-club">
+              <button
+                type="submit"
+                className="focus-ring rounded-md p-1.5 text-[var(--ink-3)] hover:bg-white/5 hover:text-white"
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </form>
           </>
         )}
       </div>

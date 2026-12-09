@@ -11,7 +11,6 @@ import {
   Lightbulb,
   ClipboardCheck,
   ClipboardList,
-  Gamepad2,
   ChevronLeft,
   MonitorDown,
   X,
@@ -248,16 +247,6 @@ export function Sidebar({
             Tareas diarias Soporte
           </NavLink>
         )}
-
-        {/* Desafíos: perfiles, insignias y la plaza de los creadores. Lo ve toda cuenta
-            que entra (todas las valida el Club); moderar sigue siendo del ADMIN. */}
-        <NavLink
-          href="/desafios"
-          icon={<Gamepad2 className="h-4 w-4" />}
-          active={isActive("/desafios")}
-        >
-          Desafíos
-        </NavLink>
 
         {/* La app de escritorio: Diego, 11 nov 2026: «desde la barra lateral de Tareas, la
             opción para descargar la versión de escritorio, instalarla y usarla en la Mac o PC». */}

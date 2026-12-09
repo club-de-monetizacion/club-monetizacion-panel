@@ -309,9 +309,14 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
   `actions/desafios.ts`); el equipo sigue entrando con una franja que lo recuerda. Se guarda en
   la tabla `AjusteApp` (clave `desafios.mantenimiento`, `lib/mantenimiento.ts`). Si la tabla no
   contesta, Desafíos queda abierto.
-- **Quién entra (decidido por César, 8 dic 2026):** «solo admins y cuentas verificadas». Desafíos
-  ya no es solo del ADMIN: sale en el menú, con icono de mando, para **toda cuenta que entra** (todas
-  las valida el panel del Club). Moderar sigue siendo solo del ADMIN. No se abrió ningún login nuevo.
+- **Quién entra (César, 9 dic 2026):** «admins y cuentas verificadas». Desafíos **no está en el
+  menú de Tareas**: se abre desde su tarjeta en la portada del Club (`webs/club/index.html`,
+  `solo-verificada`), que ven el equipo y las cuentas con la palomita. En Tareas, el Club manda
+  `verificada` en `yo` y `papelEnTareas` da **MIEMBRO** a un miembro verificado: el portero
+  (`authorized`) lo lleva a `/desafios` desde cualquier otra ruta, `requireSession` lo rechaza en
+  las acciones de los tableros (Desafíos usa `requireSesionDesafios`) y las rutas de la API del
+  equipo (planner, resumen de pendientes) le dan 403. **Los tableros siguen siendo solo del
+  equipo.** Moderar y el mantenimiento, solo ADMIN.
 - **Tablas nuevas, nada tocado:** `PerfilCreador`, `CuentaSocial`, `AvanceCuenta`,
   `LogroCreador`, `IngresoCreador` y cuatro enums (más la columna `personaje`, añadida a
   producción el 8 dic 2026, y la tabla `AjusteApp` el 9 dic 2026, las dos con respaldo previo). Verificado con `prisma migrate diff` contra el esquema de

@@ -24,6 +24,10 @@ export async function GET() {
   if (!session?.user?.id) {
     return NextResponse.json({ ok: false, error: "Sin sesión" }, { status: 401, headers: { "cache-control": "no-store" } });
   }
+  // Un creador verificado del Club (MIEMBRO) solo tiene Desafíos.
+  if (session.user.role === "MIEMBRO") {
+    return NextResponse.json({ ok: false, error: "Sin acceso" }, { status: 403, headers: { "cache-control": "no-store" } });
+  }
   const yo = session.user.id;
   /* El plazo se guarda a mediodía UTC de su día: «vence hoy o ya venció» = hasta el final de hoy. */
   const [a, m, d] = hoyMx().split("-").map(Number);

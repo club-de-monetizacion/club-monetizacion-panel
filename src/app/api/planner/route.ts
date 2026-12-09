@@ -485,6 +485,8 @@ export async function POST(req: Request) {
   if (!session?.user || !yo) {
     return respuesta({ ok: false, error: "Sin sesión" }, 401);
   }
+  // Un creador verificado del Club (MIEMBRO) solo tiene Desafíos.
+  if (session.user.role === "MIEMBRO") return respuesta({ ok: false, error: "Sin acceso" }, 403);
 
   let cuerpo: {
     action?: string; key?: string; value?: string; de?: string; v?: number;

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Gamepad2, Wrench } from "lucide-react";
+import { CLUB } from "@/lib/club-sso";
 import type { Mantenimiento } from "@/lib/mantenimiento";
 
 /** Lo que ven los creadores mientras Desafíos está en mantenimiento. */
@@ -18,9 +19,9 @@ export function MantenimientoAviso({ estado, conVuelta = true }: { estado: Mante
           {estado.mensaje ?? "Desafíos está en mantenimiento por un rato. Tus páginas, insignias y tu personaje siguen guardados."}
         </p>
         {conVuelta && (
-          <Link href="/" className="btn-fantasma mt-6 inline-flex h-10 px-4 text-sm">
-            Volver al inicio
-          </Link>
+          <a href={CLUB} className="btn-fantasma mt-6 inline-flex h-10 px-4 text-sm">
+            Volver al Club
+          </a>
         )}
       </div>
     </div>

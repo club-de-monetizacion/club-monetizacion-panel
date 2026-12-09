@@ -10,6 +10,7 @@ import {
   origenPublico,
   papelEnTareas,
   preguntaAlClub,
+  SOLO_DESAFIOS,
 } from "@/lib/club-sso";
 import type { BackgroundType, Role } from "@prisma/client";
 
@@ -79,8 +80,8 @@ const nextAuth = NextAuth({
         const valor = String(datos?.galleta ?? "");
         const r = await preguntaAlClub(valor);
         if (r.estado !== "dentro") return null;
-        const papel = papelEnTareas(r.quien.rol);
-        if (!papel) return null; // un alumno no entra a los tableros internos
+        const papel = papelEnTareas(r.quien.rol, r.quien.verificada);
+        if (!papel) return null; // un alumno sin verificar no entra (y uno verificado, solo a Desafíos)
 
         const { email, nombre, foto } = r.quien;
         // La persona se identifica por su correo. La foto del Club solo se usa si
@@ -152,6 +153,10 @@ const nextAuth = NextAuth({
           new URL("/api/entrar-club?volver=" + encodeURIComponent(volver), aqui),
         );
       }
+      // Un creador verificado (MIEMBRO) solo tiene Desafíos: todo lo demás lo lleva allí.
+      const soloDesafios = auth?.user?.role === "MIEMBRO";
+      const enDesafios = ruta === SOLO_DESAFIOS || ruta.startsWith(SOLO_DESAFIOS + "/");
+      if (soloDesafios && !enDesafios) return Response.redirect(new URL(SOLO_DESAFIOS, aqui));
       if (enLaPuerta) return Response.redirect(new URL("/", aqui));
       return true;
     },
@@ -176,7 +181,7 @@ const nextAuth = NextAuth({
         token.clubVisto = Date.now();
         if (r.estado === "fuera") return null;
         if (r.estado === "dentro") {
-          const papel = papelEnTareas(r.quien.rol);
+          const papel = papelEnTareas(r.quien.rol, r.quien.verificada);
           if (!papel) return null;
           if (papel !== token.role) {
             await prisma.user.updateMany({ where: { email: token.email }, data: { role: papel } });

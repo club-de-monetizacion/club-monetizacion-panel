@@ -22,6 +22,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const sinCache = { "cache-control": "no-store" };
   const session = await auth();
   if (!session?.user?.email) return new Response("Sin sesión", { status: 401, headers: sinCache });
+  // Un creador verificado del Club (MIEMBRO) solo tiene Desafíos.
+  if (session.user.role === "MIEMBRO") return new Response("Sin acceso", { status: 403, headers: sinCache });
 
   const { id } = await ctx.params;
   if (!/^[a-f0-9]{40}$/.test(id)) return new Response("No existe", { status: 404, headers: sinCache });
