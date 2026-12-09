@@ -237,6 +237,15 @@ administradores**.
   perfiles de mentira, `/demo` queda vacía. Las pantallas viven en `components/desafios/vistas/`
   y las comparten la versión real y la demo. **Al publicar de verdad, decidir si `/demo` se queda
   o se quita** (borrar la carpeta `src/app/demo` y la línea de `src/auth.ts`).
+- **Personajes y la plaza (8 dic 2026):** cada perfil tiene un muñeco propio (cara, pelo, ojos,
+  boca, ropa, accesorio y colores; diseño del Club, `lib/personaje.ts` y
+  `components/desafios/personaje.tsx`), guardado en `PerfilCreador.personaje` (JSON; vacío = uno
+  al azar sacado de su id). Se edita en `/desafios/personaje`. `/desafios/plaza` enseña a todos los
+  de la tabla paseando; al pulsar a alguien sale su ficha corta, con lo mismo oculto que en la
+  clasificación (`filasDeLaTabla`). `/demo/plaza` es la de los perfiles inventados.
+- **Quién entra (decidido por César, 8 dic 2026):** «solo admins y cuentas verificadas». Desafíos
+  ya no es solo del ADMIN: sale en el menú, con icono de mando, para **toda cuenta que entra** (todas
+  las valida el panel del Club). Moderar sigue siendo solo del ADMIN. No se abrió ningún login nuevo.
 - **⚠ PERFILES DE DEMOSTRACIÓN, A BORRAR ANTES DE PUBLICAR.** Para enseñarle Desafíos a Diego
   hay 4 creadores **inventados** (Camila Ortega, Andrés Paredes, Mateo Quintero y Sofía Lara)
   con páginas y cifras que no existen, de 1 semana, 3 meses y 6 meses de historia. Llevan la
@@ -246,7 +255,8 @@ administradores**.
   opciones. **Antes de abrir Desafíos a los creadores, o de dejarlo sin el aviso de borrador,
   corre `--quitar`.**
 - **Tablas nuevas, nada tocado:** `PerfilCreador`, `CuentaSocial`, `AvanceCuenta`,
-  `LogroCreador`, `IngresoCreador` y cuatro enums. Verificado con `prisma migrate diff` contra el esquema de
+  `LogroCreador`, `IngresoCreador` y cuatro enums (más la columna `personaje`, añadida a
+  producción el 8 dic 2026 con respaldo previo). Verificado con `prisma migrate diff` contra el esquema de
   `main`: solo `CREATE TYPE`, `CREATE TABLE`, índices y claves foráneas; **ningún `ALTER` ni
   `DROP` sobre tablas existentes**. Aun así, regla 2: respaldo (`scripts/respaldar-db.mjs`)
   y aviso antes del `db push` contra producción.

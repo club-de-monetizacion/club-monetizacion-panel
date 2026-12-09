@@ -584,6 +584,9 @@ model PerfilCreador {
   nicho  String?
   /// Su foto en Desafíos. Si falta, se usa la de su cuenta.
   foto   String? @db.Text
+  /// Su personaje de la plaza: cara, pelo, ojos, ropa y colores (ver `lib/personaje.ts`).
+  /// Vacío = se le dibuja uno a partir de su id, hasta que lo diseñe.
+  personaje Json?
 
   /// La persona decide si sale en la tabla clasificatoria
   visible           Boolean @default(true)

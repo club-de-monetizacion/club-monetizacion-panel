@@ -13,6 +13,7 @@ import {
   puntosTotales,
   type Nivel,
 } from "@/lib/desafios";
+import { normalizarPersonaje, type Personaje } from "@/lib/personaje";
 import type { EstadoLogro, FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 
 export type PuntoHistorial = { seguidores: number; fecha: string; nota: string | null };
@@ -72,6 +73,10 @@ export type PerfilVista = {
   bio: string | null;
   nicho: string | null;
   foto: string | null;
+  /** Su muñeco de la plaza (el de su semilla si aún no diseñó el suyo) */
+  personaje: Personaje;
+  /** Si ya lo diseñó; si no, `personaje` es el que le tocó al azar */
+  personajePropio: boolean;
   visible: boolean;
   ocultoPorEquipo: boolean;
   notaEquipo: string | null;
@@ -193,6 +198,8 @@ function aVista(p: PerfilConTodo, conCapturas: boolean, espectador: Espectador):
     nicho: p.nicho,
     // Si no puso foto en Desafíos, se usa la de su cuenta.
     foto: p.foto ?? p.user?.image ?? null,
+    personaje: normalizarPersonaje(p.personaje, p.id),
+    personajePropio: p.personaje !== null,
     visible: p.visible,
     ocultoPorEquipo: p.ocultoPorEquipo,
     notaEquipo: espectador.esEquipo ? p.notaEquipo : null,
@@ -240,6 +247,8 @@ export type FilaTabla = {
   nombre: string;
   foto: string | null;
   nicho: string | null;
+  bio: string | null;
+  personaje: Personaje;
   esDemo: boolean;
   puntos: number;
   nivel: { numero: number; nombre: string };
@@ -315,6 +324,8 @@ export async function filasDeLaTabla(
       nombre: p.nombre,
       foto: p.foto ?? p.user?.image ?? null,
       nicho: p.nicho,
+      bio: p.bio,
+      personaje: normalizarPersonaje(p.personaje, p.id),
       esDemo: p.esDemo,
       puntos,
       nivel: { numero: n.numero, nombre: n.nombre },

@@ -3,19 +3,24 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { ArrowLeft, Gamepad2, LogOut, Medal, ShieldCheck, Target, Trophy, UserRound, Wallet } from "lucide-react";
+import { ArrowLeft, Compass, Gamepad2, LogOut, Shirt, ShieldCheck, Target, Trophy, UserRound, Users, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 const ENLACES = [
-  { ruta: "", texto: "Mi camino", Icono: Gamepad2, exacto: true },
+  { ruta: "", texto: "Mi camino", Icono: Compass, exacto: true },
+  { ruta: "/plaza", texto: "Plaza", Icono: Users },
   { ruta: "/retos", texto: "Retos", Icono: Target },
   { ruta: "/clasificacion", texto: "Clasificación", Icono: Trophy },
   { ruta: "/monetizacion", texto: "Monetización", Icono: Wallet },
   { ruta: "/paginas", texto: "Mis páginas", Icono: UserRound },
+  { ruta: "/personaje", texto: "Mi personaje", Icono: Shirt },
 ];
 
-type Enlace = { href: string; texto: string; Icono: typeof Gamepad2; exacto?: boolean };
+/** Lo que se edita: no sale en la demostración pública. */
+const SE_EDITA = ["/paginas", "/personaje"];
+
+type Enlace = { href: string; texto: string; Icono: typeof Compass; exacto?: boolean };
 
 /**
  * La barra de arriba de Desafíos: sus secciones y, para el equipo, la moderación. En la
@@ -40,7 +45,7 @@ export function DesafiosNav({
   const activo = (href: string, exacto?: boolean) =>
     exacto ? ruta === href : ruta === href || ruta.startsWith(`${href}/`);
 
-  const enlaces: Enlace[] = ENLACES.filter((e) => !(demo && e.ruta === "/paginas")).map((e) => ({
+  const enlaces: Enlace[] = ENLACES.filter((e) => !(demo && SE_EDITA.includes(e.ruta))).map((e) => ({
     href: `${base}${e.ruta}`,
     texto: e.texto,
     Icono: e.Icono,
@@ -55,7 +60,7 @@ export function DesafiosNav({
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
         <Link href={destino(base)} className="flex items-center gap-2.5">
           <span className="cir-oro h-9 w-9">
-            <Medal className="h-[18px] w-[18px]" />
+            <Gamepad2 className="h-[18px] w-[18px]" />
           </span>
           <span className="hidden whitespace-nowrap lg:block">
             <span className="block font-[family-name:var(--font-titulos)] text-[15px] leading-tight font-semibold">Desafíos</span>
@@ -81,7 +86,7 @@ export function DesafiosNav({
         </nav>
         <div className="flex-1 md:hidden" />
 
-        {esEquipo && (
+        {!demo && (
           /* El `hidden` va en el envoltorio: `.btn-fantasma` fija su propio `display` y,
              al no estar en una capa de Tailwind, le gana a `hidden` si van juntos. */
           <span className="hidden xl:block">

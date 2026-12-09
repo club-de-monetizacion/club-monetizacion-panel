@@ -19,6 +19,7 @@ import { Barra } from "@/components/desafios/barra";
 import { AnilloNivel, ChipNivel } from "@/components/desafios/chip-nivel";
 import { NivelesGaleria } from "@/components/desafios/niveles-galeria";
 import { Insignia } from "@/components/desafios/insignia";
+import { PersonajeSvg } from "@/components/desafios/personaje";
 import { RedIcon } from "@/components/desafios/red-icon";
 
 /**
@@ -81,6 +82,19 @@ export function MiCaminoVista({
               </p>
             </div>
           </div>
+          {/* Su muñeco de la plaza: en la demo lleva a la plaza; en la real, a editarlo */}
+          <Link
+            href={soloLectura ? `${base}/plaza` : `${base}/personaje`}
+            className="group hidden shrink-0 flex-col items-center md:flex"
+            title={soloLectura ? "Ver la plaza" : "Cambiar mi personaje"}
+          >
+            <span className="plaza-respira block transition-transform group-hover:-translate-y-1">
+              <PersonajeSvg personaje={perfil.personaje} tamano={84} />
+            </span>
+            <span className="text-[11px] text-[var(--ink-3)] group-hover:text-[var(--oro-claro)]">
+              {soloLectura ? "Ver la plaza" : perfil.personajePropio ? "Mi personaje" : "Crea tu personaje"}
+            </span>
+          </Link>
           <dl className="grid grid-cols-3 gap-3 text-center md:w-72">
             <Dato valor={entero(perfil.logros.filter((l) => l.estado === "ACTIVO").length)} etiqueta="Insignias" />
             <Dato valor={entero(perfil.audiencia)} etiqueta="Audiencia" />

@@ -8,6 +8,7 @@ import { Barra } from "@/components/desafios/barra";
 import { ChipDemo } from "@/components/desafios/chip-demo";
 import { AnilloNivel, ChipNivel } from "@/components/desafios/chip-nivel";
 import { Insignia } from "@/components/desafios/insignia";
+import { PersonajeSvg } from "@/components/desafios/personaje";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { Sparkline } from "@/components/desafios/sparkline";
 import { VerPrueba } from "@/components/desafios/ver-prueba";
@@ -85,6 +86,9 @@ export function CreadorVista({
                 {entero(perfil.puntos)} puntos · siguiente: {nombreNivel(nivel.numero + 1)}
               </p>
             </div>
+          </div>
+          <div className="hidden shrink-0 md:block" title="Su personaje de la plaza">
+            <PersonajeSvg personaje={perfil.personaje} tamano={96} titulo={`Personaje de ${perfil.nombre}`} />
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:w-64">
             <Dato valor={entero(ganadas.length)} etiqueta="Insignias" />

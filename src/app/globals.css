@@ -632,3 +632,59 @@ h1, h2, h3 {
   background: conic-gradient(from var(--ang), #ff5fa2, #ffd97d, #5ffbf1, #8f7bff, #ff5fa2);
   animation: gira-ang 2.2s linear infinite, late-nivel 1.6s ease-in-out infinite;
 }
+
+/* ══════════ LA PLAZA DE DESAFÍOS ══════════
+   La escena donde pasea cada creador con su personaje (`components/desafios/plaza.tsx`).
+   Cielo de noche con el azul del Club, suelo de baldosas y un paseo lento de lado a lado. */
+.plaza-cielo {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 25%, rgba(255, 255, 255, 0.4) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 8%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1.5px),
+    radial-gradient(ellipse at 50% 120%, rgba(226, 177, 60, 0.22), transparent 60%),
+    linear-gradient(180deg, #0b1230 0%, #16224f 100%);
+}
+.plaza-escena {
+  background:
+    radial-gradient(circle at 12% 12%, rgba(255, 255, 255, 0.55) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 34% 6%, rgba(255, 255, 255, 0.4) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 63% 10%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 86% 5%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1.6px),
+    radial-gradient(ellipse at 50% 0%, rgba(61, 111, 217, 0.35), transparent 60%),
+    linear-gradient(180deg, #0a1029 0%, #131c44 160px);
+}
+.plaza-suelo {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px),
+    radial-gradient(ellipse at 50% 0%, rgba(226, 177, 60, 0.16), transparent 70%),
+    linear-gradient(180deg, #1d2547 0%, #161c38 100%);
+  border-top: 1px solid rgba(226, 177, 60, 0.25);
+  border-radius: 50% 50% 0 0 / 40px 40px 0 0;
+}
+@keyframes plaza-paseo {
+  0%, 100% { transform: translateX(-14px); }
+  50% { transform: translateX(14px); }
+}
+@keyframes plaza-respira {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes plaza-agua {
+  0%, 100% { opacity: 0.9; transform: translateY(0); }
+  50% { opacity: 0.6; transform: translateY(2px); }
+}
+@keyframes plaza-luz {
+  0%, 100% { opacity: 0.14; }
+  50% { opacity: 0.28; }
+}
+.plaza-paseo { animation: plaza-paseo 10s ease-in-out infinite; }
+.plaza-respira { animation: plaza-respira 2.4s ease-in-out infinite; }
+.plaza-agua { animation: plaza-agua 1.8s ease-in-out infinite; transform-box: fill-box; }
+.plaza-luz { animation: plaza-luz 3s ease-in-out infinite; }
+.plaza-persona:hover .plaza-paseo,
+.plaza-elegida .plaza-paseo { animation-play-state: paused; }
+.plaza-elegida > span:last-child { outline: 2px solid var(--oro); }
+@media (prefers-reduced-motion: reduce) {
+  .plaza-paseo, .plaza-respira, .plaza-agua, .plaza-luz { animation: none; }
+}

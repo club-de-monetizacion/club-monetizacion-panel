@@ -12,7 +12,7 @@ import {
   Lightbulb,
   ClipboardCheck,
   ClipboardList,
-  Trophy,
+  Gamepad2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -176,18 +176,15 @@ export function Sidebar({
           </NavLink>
         )}
 
-        {/* Desafíos es un borrador hasta que el subdominio esté aprobado: por ahora solo
-            lo ve el equipo, desde aquí. */}
-        {role === "ADMIN" && (
-          <NavLink
-            href="/desafios"
-            icon={<Trophy className="h-4 w-4" />}
-            active={isActive("/desafios")}
-          >
-            Desafíos
-            <span className="chip chip-oro ml-auto !px-1.5 !py-0 text-[9px]">Borrador</span>
-          </NavLink>
-        )}
+        {/* Desafíos: perfiles, insignias y la plaza de los creadores. Lo ve toda cuenta
+            que entra (todas las valida el panel del Club); moderar sigue siendo del ADMIN. */}
+        <NavLink
+          href="/desafios"
+          icon={<Gamepad2 className="h-4 w-4" />}
+          active={isActive("/desafios")}
+        >
+          Desafíos
+        </NavLink>
 
         <div className="mt-auto space-y-1 pt-4">
           <NavLink

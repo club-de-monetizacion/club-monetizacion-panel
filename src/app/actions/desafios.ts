@@ -21,6 +21,7 @@ import {
   normalizarUrlCuenta,
 } from "@/lib/desafios";
 import { leerCanalYoutube } from "@/lib/youtube";
+import { personajeSchema } from "@/lib/personaje";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 
 /**
@@ -159,6 +160,19 @@ export async function guardarPerfil(entrada: z.input<typeof perfilSchema>): Prom
     update: comunes,
     create: { userId: session.user.id, ...comunes },
   });
+  refrescar();
+  return { success: true, id: perfil.id };
+}
+
+/* ── Mi personaje de la plaza ───────────────────────────────────────────────── */
+
+/** Guarda el muñeco de la persona. Solo el suyo: parte del perfil de la sesión. */
+export async function guardarPersonaje(entrada: unknown): Promise<Resultado> {
+  const { perfil } = await miPerfil();
+  if (!perfil) return { error: "Primero crea tu perfil" };
+  const datos = personajeSchema.safeParse(entrada);
+  if (!datos.success) return { error: "Ese personaje no es válido" };
+  await prisma.perfilCreador.update({ where: { id: perfil.id }, data: { personaje: datos.data } });
   refrescar();
   return { success: true, id: perfil.id };
 }
