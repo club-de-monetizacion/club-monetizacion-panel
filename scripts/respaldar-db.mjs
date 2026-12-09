@@ -36,7 +36,8 @@ const MODELOS = [
   "user", "account", "session", "project", "task", "checklistItem",
   "attachment", "comment", "cannedResponse", "faqItem", "quickLink",
   "idea", "ideaConnection", "ideaNode", "ideaNodeConnection",
-  "dailyTaskItem", "dailyTaskLog", "personalTask", "plannerDoc",
+  "dailyTaskItem", "dailyTaskLog", "personalTask",
+  "plannerDoc",   // el YouTube Planner: secciones, permisos e imágenes (img/<huella>)
   // Desafíos
   "perfilCreador", "cuentaSocial", "avanceCuenta", "logroCreador", "ingresoCreador",
 ];

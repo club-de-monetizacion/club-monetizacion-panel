@@ -108,6 +108,70 @@ Están en el JSON de su Mac. **Hay que pasarlas a Postgres antes de retirar esa 
 con respaldo y comprobando una por una. No se apaga nada hasta que estén aquí y él las
 vea.
 
+## La base no se despierta de más  ✅ hecho (19 oct 2026)
+
+**Desde el 17 oct Tareas no abría para nadie:** la base de Neon dejó de responder.
+Lo más probable es que se agotara la cuota gratis, que se mide en horas con la base
+encendida, y la teníamos encendida las 24 horas. Con el plan gratis (100 CU-h al
+mes) y la base al mínimo (0,25 CU), encendida sin parar dura unos 16 días: justo
+el 17. Levantarla es cosa de Diego en Neon (subir de plan o esperar al 1 nov).
+
+Lo que cambió para que no vuelva a pasar:
+
+- `vercel.json`: **fuera el cron** que llamaba a `/api/latido` cada 5 min. Nada más
+  lo usaba; solo ahorraba un segundo a la primera entrada tras un rato de calma, y
+  no dejaba dormir nunca a la base. Si algún día hace falta calentarla, que no sea
+  con un cron.
+- `components/layout/refresco-vivo.tsx`: con la pestaña de fondo (oculta **y** sin
+  foco) ya no refresca nada; antes lo hacía cada 45 s aunque nadie mirara. Al volver
+  a la pestaña refresca una vez. Con la pestaña a la vista sigue cada 15 s.
+- `api/entrar-club`: si la base (o el Club) sigue sin responder tras los dos
+  reintentos, sale la página «Tareas no está disponible ahora», con «Volver al Club»
+  y «Volver a intentar». Antes regresaba al Club sin decir nada. Sin zoom, como el
+  resto del dominio (también `touch-action:manipulation`, por el doble toque).
+- `app/(dashboard)/error.tsx` (nuevo): el mismo aviso para quien **ya tenía Tareas
+  abierto** cuando se cae la base. Antes, a los 15 s el refresco ponía el error
+  genérico de Next en inglés («This page couldn’t load… Reload»). Ahora sale la
+  tarjeta dentro del menú, la cabecera y el pie; «Volver a intentar» pide la
+  pantalla otra vez sin recargar, y si la base ya contesta vuelve lo de antes.
+- `lib/version.ts`: v1.3.
+- `api/latido`: el error ya no enseña el nombre del servidor de la base (la ruta es
+  pública). El detalle va al log.
+
+Sin cambios de esquema, de rutas ni de cómo se entra: la app de escritorio no nota
+nada.
+
+**Repaso del 20 oct (v1.3.1):**
+
+- `app/(dashboard)/error.tsx`: el aviso **se quita solo** cuando la base vuelve.
+  Antes, el refresco vivo pedía la pantalla pero eso no quita un límite de error de
+  Next, y seguía «no disponible» hasta pulsar. Ahora el aviso vuelve a probar
+  (`retry`) cada 15 s con la pestaña a la vista y una vez al volver a ella; de
+  fondo, nada. Sin «Intentando…»: eso solo sale al pulsar el botón.
+- `refresco-vivo.tsx`: se calla mientras el aviso está en pantalla (lo reconoce por
+  `data-tareas-no-disponible`), para no pedir dos veces cada 15 s.
+- `api/entrar-club`: la página del aviso al entrar lleva el pie del Club completo
+  (marca, enlaces, redes y **Soporte**). Usa los datos que ahora exporta
+  `pie-del-club.tsx`; los estilos van copiados en la página. ⚠️ Si cambias el
+  marcado del pie, cámbialo en los dos sitios.
+- `dashboard-shell.tsx`: en Pendientes la cabecera decía «Panel»; ya dice
+  «Pendientes».
+- Comentarios al día en `login/page.tsx` y `api/entrar-club`: lo peor que se ve ya
+  no es regresar al Club, sino la página «no disponible».
+
+## Sin login propio: la sesión del Club  ✅ hecho (15 oct 2026)
+
+**Esto sustituye a la sección de abajo.** `/login` ya no es un formulario: tareas se
+abre con la cookie `club_sesion` del Club y con ninguna otra, y cerrar sesión aquí
+cierra todo el Club. Quién entra lo decide el papel en el Club: `propietario`,
+`admin` y `equipo` → `ADMIN`; los demás vuelven al Club. Detalle en el README
+(«2. El inicio de sesión») y en `src/lib/club-sso.ts`.
+
+Para César: ya no se entra con correo y contraseña del panel. Hay que tener sesión
+en clubdemonetizacion.com con una cuenta que tenga papel de equipo (Diego la da desde
+el panel del Club, pestaña Usuarios). `lib/panel-club.ts` sigue ahí pero el login ya
+no lo usa.
+
 ## El login: ya se entra con las cuentas del Club  ✅ hecho
 
 **Hecho el 30 sep 2026 en la rama `login-club`, sin fusionar todavía.** Google ya no
@@ -343,3 +407,97 @@ cambio de identidad se ve sin tener que volver a entrar.
 ## Estilo
 
 Contestar **en español**. El código y los nombres de archivo se quedan como están.
+
+## YouTube Planner: cada administrador con su panel, y se comparte  ✅ hecho (10 nov 2026)
+
+Diego pidió poder elegir qué administradores ven su Planner. Antes había **una sola copia
+para todo el equipo**; ahora **cada quien tiene su panel**:
+
+- **Compartir** (arriba, junto a «+ Nuevo video»): una ventanita con los administradores de
+  la plataforma y, por persona, **No · Ver · Editar**. Se guarda al tocar.
+- **COMPARTIDOS** (barra lateral, debajo del LAB): los paneles que otros te abrieron. Al abrir
+  uno sale una franja «Estás en el panel de…» con «Volver a mi panel». Con **Ver** no se guarda
+  nada; con **Editar** se trabaja igual que antes, en tiempo real.
+- **La copia que era del equipo ahora es el panel de Diego**, sin mover un solo dato (son las
+  filas de siempre de `PlannerDoc`). César: hasta que Diego te marque, tu Planner sale vacío;
+  cuando te marque, lo encuentras en COMPARTIDOS.
+
+Sin cambios de esquema. Todo vive en `PlannerDoc` con claves nuevas:
+`panel/<correo>/<sección>` (el panel de cada quien, menos Diego) y `compartir/<correo>`
+(`{"<correo>":"ver"|"editar"}`). Quién puede qué lo decide `src/app/api/planner/route.ts`
+(acciones nuevas `compartirLeer`, `compartirGuardar`, `compartidosConmigo`; las de datos
+llevan `de` y piden `v:2`: una pestaña abierta de antes recibe 409 «recarga»).
+
+En `public/planner/planner.html`: el panel ajeno vive solo en la memoria de la pestaña (para
+que no se mezcle con el tuyo en el navegador), y el guardado se intercepta en
+`Storage.prototype` porque en **Safari** el truco de antes (`localStorage.setItem = …`) no
+funcionaba y los cambios nunca se subían.
+
+## Tareas v1.5: Planner de Diego para todos, Regresar y sin Mi perfil  ✅ hecho (11 nov 2026)
+
+- **El Planner de Diego lo ven y lo editan todos los administradores** sin que nadie marque
+  nada (`SIEMPRE_COMPARTIDO` en `api/planner/route.ts`). César: al abrir el Planner entras
+  directo al de Diego; «Volver a mi panel» te deja en el tuyo.
+- **Una sola vista de videos: las tarjetas.** Ya no arranca en columnas.
+- **«Volver al panel» ya no está en la cabecera.** Es «Regresar», arriba del menú lateral, y
+  lleva a la ventana anterior (si no hay, al panel del Club).
+- **«Mi perfil» ya no está en Tareas**: el perfil se edita en el panel del Club. `/perfil`
+  redirige allá y la foto de arriba también. `profile-form.tsx` y `actions/profile.ts` quedan sin
+  uso; no se borraron.
+
+## Tareas v1.5.5: el Planner guarda las imágenes aparte y ya no se pierde nada  ✅ hecho (11 nov 2026)
+
+César, lo que te pasó: tus portadas y el recurso de esa tarde **nunca llegaron a la base**. La
+sección de videos ya pesaba 4.2 MB porque cada portada iba dentro en base64, y Vercel no recibe
+más de 4.5 MB por petición: el guardado fallaba (413), la pestaña las seguía enseñando y al llegar
+la copia del servidor desaparecían. Por eso hay que volver a subirlas (lo que sí se guardó sigue ahí).
+Además, el panel de Diego ya no abría: el navegador topa en ~5 MB («exceeded the quota»).
+
+- **Cada imagen va en su fila** `PlannerDoc` con clave `img/<huella>` (sha256 del contenido) y la
+  sección solo lleva `/api/planner/img/<huella>` (ruta nueva, con sesión). Acción nueva
+  `plannerImg`. Lo que llegue con base64 dentro (una pestaña vieja) se saca en el servidor.
+  Las filas `img/` no se borran nunca. Sin cambios de esquema.
+- **Guardar sin pisar a nadie:** `plannerSet` lleva `base` (la hora de la copia que conoce la
+  pestaña). Si alguien guardó encima, responde 409 `conflicto` con lo de ahora y la herramienta
+  junta los dos cambios (por id en listas, casilla por casilla en textos) y vuelve a guardar.
+- **Lo que falla se reintenta solo** y nada lo pisa mientras tanto; la pestaña no se recarga por
+  versión nueva mientras haya algo sin guardar.
+- Las secciones viven en la memoria de la pestaña también en tu propio panel (ya no en
+  `localStorage`). `scripts/respaldar-db.mjs` ahora también respalda `plannerDoc`.
+
+## Tareas v1.6: la app de escritorio «Tareas del Club» (Mac y Windows)  ✅ hecho (11 nov 2026)
+
+Diego: «hacer la app de Tareas del equipo para escritorio; se inicia sesión con el mismo usuario
+que en la web, no es una app diferente». La app (Electron) **carga esta web** con la sesión del
+Club y añade lo que tenía su app de Pendientes del Mac: botón flotante con el número de
+pendientes, captura rápida (⌘⇧Espacio / Ctrl+Shift+Espacio) y avisos a la 1 pm de los vencidos.
+Código de la app: `/Volumes/DISCO 4T/Claude/Tareas Escritorio (Club)` (su LEEME dice cómo construir).
+Instaladores: `tareas-escritorio.vercel.app/v1.0.0/` (proyecto Vercel `tareas-escritorio`).
+
+De este lado, solo archivos nuevos y la barra lateral:
+- `/escritorio` — la página de descarga (detecta Mac chip Apple / Intel / Windows) y «App de
+  escritorio» en la barra lateral. Dentro de la app no salen ni ese enlace ni «Regresar».
+- `/captura` — los mismos Pendientes sin menú, para la ventanita de la captura rápida.
+- `GET /api/pendientes/resumen` (con la sesión) — cuántos pendientes y cuáles vencieron.
+- `GET /api/escritorio` (público) — la versión publicada; la app pregunta si hay una nueva.
+- `src/lib/escritorio.ts` — la versión y las descargas, en un solo sitio.
+La app se reconoce porque su navegador lleva `TareasClubEscritorio/<versión>`.
+
+### v1.6.1 · la app entra con su propia pantalla (11 nov 2026, noche)
+Diego: «no quiero que se descargue la página web». La app ya no enseña la portada del Club: tiene
+su pantalla de entrada. Google NO deja iniciar sesión dentro de una app de escritorio (comprobado:
+«el navegador o la aplicación no son seguros»), así que «Entrar con Google» abre el navegador en
+`clubdemonetizacion.com/escritorio?codigo=…`, la persona confirma y la app recibe la sesión del Club
+(acciones nuevas `escritorioAprueba` / `escritorioCanjea` en `api/sesion.js` del Club). Con correo y
+contraseña entra directo. Dentro de la app solo va Tareas; lo demás del Club se abre en el navegador.
+App 1.0.1 en `tareas-escritorio.vercel.app/v1.0.1/`.
+
+### v1.6.2 · imágenes del Planner rápidas (11 nov 2026, noche)
+Diego: «las imágenes están cargando muy lento, en la web y en la app; si alguien sube algo se tarda».
+Las portadas eran PNG de 2–3 MB enseñadas a 300 px. Ahora `GET /api/planner/img/<id>?w=<ancho>` da una
+copia en WebP (sharp, anchos 160–1600) de 30–50 KB y se guarda en la red de Vercel (`s-maxage`,
+inmutable: la dirección es la huella del contenido). El Planner pide `?w=` en tarjetas, calendario,
+miniaturas y referencias (`pmMini()`); el editor de portadas sigue con la original. Las 7 portadas:
+de 7 MB a 280 KB. Y `plannerGet` aligera solo la sección que aún traiga imágenes dentro (pasan a su
+fila; condicional sobre `updatedAt`, no pisa a nadie). `HERRAMIENTA_PUBLICADA`/`VERSION_PLANNER` = 6.
+

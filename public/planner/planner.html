@@ -5,8 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>YouTube Planner — Club de Monetización</title>
 <link rel="icon" href="logo-club.png">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* ══ DE QUIÉN ES EL PANEL QUE VES (10 nov 2026) ══
+   Cada administrador tiene su panel y puede compartirlo. «?de=<correo>» abre el
+   de otra persona. Sus datos viven SOLO en la memoria de esta pestaña: el
+   navegador guarda en un mismo cajón todo lo de esta página, y si el panel de
+   otra persona cayera ahí, otra pestaña con el tuyo lo leería y al guardar lo
+   subiría mezclado con lo tuyo. Va antes de cualquier otro script para que ni la
+   primera lectura toque tu cajón. Se intercepta en Storage.prototype porque
+   Safari no deja reemplazar localStorage.getItem directamente. */
+(function(){
+  var de='';
+  try{ de=(new URLSearchParams(location.search).get('de')||'').trim().toLowerCase(); }catch(e){}
+  window.__PANEL_DE=de;
+  /* ⚡ 11 nov 2026: una imagen del Planner en el tamaño en que se ve (WebP ligero; la
+     original, de 2–3 MB, solo para el editor de portadas). */
+  window.pmMini=function(src,w){ return (typeof src==='string' && /^\/api\/planner\/img\/[a-f0-9]{40}$/.test(src)) ? src+'?w='+(w||640) : src; };
+  if(de) document.documentElement.classList.add('panel-ajeno');
+  /* 11 nov 2026: también tu propio panel vive solo en la memoria de la pestaña. Lo que
+     manda es la plataforma (se trae entera al abrir), y el navegador no guarda más de
+     ~5 MB por página: con las portadas en base64 el panel de Diego ya no abría
+     («exceeded the quota»). */
+  var SECCIONES=['content_os_v2','content_tree_v3','content_matrix_v1','yt_spy_v1','cover_os_v1','cov_resources_v1','thumb_bank_v1'];
+  /* «Dónde me quedé» sí se recuerda en tu panel; en el de otra persona, tampoco se guarda. */
+  var AISLADAS=de ? SECCIONES.concat(['planner_sitio_v1']) : SECCIONES;
+  var P=Storage.prototype, oG=P.getItem, oS=P.setItem, oR=P.removeItem, mem={};
+  var aislada=function(s,k){ return s===window.localStorage && AISLADAS.indexOf(String(k))>=0; };
+  P.getItem=function(k){ return aislada(this,k) ? (Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null) : oG.call(this,k); };
+  P.setItem=function(k,v){ if(aislada(this,k)){ mem[k]=String(v); return; } return oS.call(this,k,v); };
+  P.removeItem=function(k){ if(aislada(this,k)){ delete mem[k]; return; } return oR.call(this,k); };
+  /* La copia que quedó en el navegador de antes ya no se usa (la de la plataforma manda):
+     se quita cuando ya llegó la buena, para dejarle sitio al resto de la página. */
+  window.__limpiaCopiaVieja=function(){ SECCIONES.forEach(function(k){ try{ oR.call(window.localStorage,k); }catch(e){} }); };
+})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<link rel="stylesheet" href="lab.css">
 <style>
 :root{
   /* Los colores del Club de Monetización, los mismos del panel y la Bóveda. El
@@ -115,6 +150,15 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,s
 #treeCanvas{flex:1;position:relative;overflow:hidden;background-color:#05091a;background-image:radial-gradient(circle,rgba(255,255,255,.065) 1px,transparent 1px);background-size:28px 28px;display:none;}
 #treeCanvas.is-panning{cursor:grabbing !important;}
 #treeCanvas.is-connecting *{cursor:crosshair !important;}
+/* El lienzo no es un documento de texto: arrastrar sobre él tiene que mover
+   la hoja, no seleccionar palabras ni ofrecer el menú del navegador. */
+#treeCanvas{cursor:default;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;}
+#treeCanvas img{-webkit-user-drag:none;user-drag:none;pointer-events:none;}
+/* el texto de las tarjetas sí se puede seleccionar al hacer doble clic */
+#treeCanvas .tree-card:focus-within{user-select:text;}
+#treeCanvas.is-panning{cursor:grabbing;}
+#treeCanvas .tree-card{cursor:default;}
 #treeWorld{position:absolute;transform-origin:0 0;width:8000px;height:8000px;}
 #treeSvg{position:absolute;top:0;left:0;width:8000px;height:8000px;overflow:visible;pointer-events:none;}
 
@@ -125,16 +169,30 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,s
 .tree-card .card-cover{border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;overflow:hidden;height:100px;}
 
 /* ─── CONNECTION DOTS ─── */
-.tc-dot{position:absolute;width:14px;height:14px;background:var(--accent);border:2.5px solid #05091a;border-radius:50%;z-index:30;opacity:0;transition:opacity .15s,transform .15s;cursor:crosshair;box-shadow:0 0 8px rgba(201,160,64,.7);}
+.tc-dot{position:absolute;width:15px;height:15px;background:var(--accent);border:2.5px solid #05091a;border-radius:50%;z-index:30;opacity:0;transition:opacity .15s,transform .15s;cursor:crosshair;box-shadow:0 0 8px rgba(201,160,64,.7);}
+/* El punto se ve de 15px pero se agarra en 34: el ratón no tiene que ser
+   preciso al píxel para empezar una flecha. */
+.tc-dot::before{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;
+  transform:translate(-50%,-50%);border-radius:50%;}
 .tree-card:hover .tc-dot,.is-connecting .tc-dot{opacity:1;}
-.tc-dot:hover{transform:scale(1.4) !important;}
+.tc-dot:hover{transform:scale(1.45) !important;}
+/* mientras se traza, el destino posible se enciende solo */
+.tc-dot.cerca{opacity:1 !important;transform:scale(1.7) !important;
+  box-shadow:0 0 0 5px rgba(201,160,64,.25),0 0 14px rgba(201,160,64,.9) !important;}
+.is-connecting .tree-card{transition:box-shadow .15s;}
+.is-connecting .tree-card.cerca{box-shadow:0 0 0 2px var(--accent),0 0 24px rgba(201,160,64,.45);}
 .tc-dot[data-side="left"]  {left:-7px; top:50%; transform:translateY(-50%);}
 .tc-dot[data-side="right"] {right:-7px;top:50%; transform:translateY(-50%);}
 .tc-dot[data-side="top"]   {top:-7px;  left:50%;transform:translateX(-50%);}
 .tc-dot[data-side="bottom"]{bottom:-7px;left:50%;transform:translateX(-50%);}
 
 /* ─── TREE TOOLBAR ─── */
-.tree-toolbar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:40px;padding:7px 14px;display:flex;align-items:center;gap:9px;z-index:30;box-shadow:0 4px 20px rgba(0,0,0,.4);white-space:nowrap;pointer-events:all;}
+.tree-toolbar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:40px;padding:7px 14px;display:flex;align-items:center;gap:9px;z-index:30;box-shadow:0 4px 20px rgba(0,0,0,.4);white-space:nowrap;}
+/* La barra ocupaba todo el ancho del centro y se tragaba el arrastre: por
+   ahí no se podía mover la hoja y parecía que había un espacio muerto.
+   Ahora solo capturan el ratón sus botones. */
+.tree-toolbar{pointer-events:none;}
+.tree-toolbar button,.tree-toolbar .tz-label,.tree-toolbar .tz-del-btn{pointer-events:auto;}
 .tree-hint{font-size:11px;color:var(--muted);}
 .tz-sep{width:1px;height:14px;background:var(--border);}
 .tz-btn{width:26px;height:26px;border-radius:6px;border:none;background:var(--bg3);color:var(--text);cursor:pointer;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:background .15s;font-family:inherit;}
@@ -193,6 +251,20 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,s
 .modal-body{flex:1;overflow-y:auto;padding:20px;}
 .tab-panel{display:none;}
 .tab-panel.active{display:block;}
+
+/* El título del video, arriba del todo y en cuerpo de H2: es lo que dice de
+   qué va todo lo demás. */
+.pm-titulo{margin-bottom:18px;}
+.pm-titulo input{font-size:23px !important;font-weight:700 !important;line-height:1.3 !important;
+  padding:14px 16px !important;letter-spacing:-.01em;}
+.pm-titulo input::placeholder{font-size:19px;font-weight:600;}
+/* el título que trajo el link destella una vez: así se nota que ya está puesto */
+.pm-titulo input.pm-auto{animation:pmAuto 1.4s ease-out;}
+@keyframes pmAuto{0%{box-shadow:0 0 0 3px var(--accent);}100%{box-shadow:0 0 0 3px transparent;}}
+@media(max-width:640px){
+  .pm-titulo input{font-size:19px !important;padding:12px 13px !important;}
+  .pm-titulo input::placeholder{font-size:16px;}
+}
 
 /* ─── FORM ─── */
 .fgroup{margin-bottom:15px;}
@@ -537,7 +609,14 @@ textarea{min-height:90px;line-height:1.6;}
 /* ═══════════════════════════════
    LOGIN GATE
 ═══════════════════════════════ */
-#loginGate{position:fixed;inset:0;z-index:5000;background:radial-gradient(1200px 600px at 50% -10%,rgba(201,160,64,.10),transparent 60%),var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;}
+/* La portada de bienvenida no se enseña de entrada: dentro del Panel ya has
+   iniciado sesión y lo único que hacía era parpadear antes de desaparecer.
+   Solo sale si de verdad hiciera falta identificarse (ver más abajo). */
+#loginGate{position:fixed;inset:0;z-index:5000;background:radial-gradient(1200px 600px at 50% -10%,rgba(201,160,64,.10),transparent 60%),var(--bg);align-items:center;justify-content:center;padding:24px;
+  /* NO se enseña. Va aquí, después de la regla de arriba, porque si no esa
+     la pisaba con su display:flex y la portada seguía apareciendo. */
+  display:none;}
+#loginGate.hace-falta{display:flex;}
 #loginGate.hidden{display:none;}
 .login-card{width:100%;max-width:400px;text-align:center;background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:40px 34px 32px;box-shadow:0 24px 70px rgba(0,0,0,.55);}
 .login-logo{width:96px;height:96px;object-fit:contain;margin:0 auto 20px;filter:drop-shadow(0 0 18px rgba(201,160,64,.4));}
@@ -974,6 +1053,253 @@ opacity:0;transition:opacity .3s;z-index:1;}
   #wm{display:none;}
 }
 </style>
+<style id="pmAuditoria">
+/* Auditoría 11 nov 2026 (Diego: «sigue teniendo las mismas cosas que ya no quería»). */
+.fab{display:none!important;}                       /* repetía «+ Nuevo video» y tapaba el LAB */
+.card-cover-icon svg,.empty-state .ei svg{width:34px;height:34px;}
+.card-cover-icon{opacity:.28;color:#a8b8d0;}
+.uz-icon svg{width:30px;height:30px;color:var(--accent);}
+.pm-cal-pill-cov .card-cover-icon svg{width:18px;height:18px;}
+.pm-cal-title{text-transform:none!important;}
+.custom-date-btn svg{opacity:.6;flex-shrink:0;}
+</style>
+<style id="pmCarga">
+/* Mientras llegan los datos no se enseña la herramienta vacía (ni el panel propio
+   vacío un instante antes de abrir el compartido): solo el fondo. 11 nov 2026. */
+html:not(.pm-listo) .sidebar, html:not(.pm-listo) .main{visibility:hidden;}
+html.pm-listo .sidebar, html.pm-listo .main{animation:pmAparece .22s ease-out;}
+@keyframes pmAparece{from{opacity:0}to{opacity:1}}
+</style>
+<style id="pmCompartir">
+/* ══ Compartir mi panel · Compartidos (10 nov 2026) ══ */
+.nav-btn.active[data-p="comp"]{background:rgba(201,160,64,.12);color:var(--accent);}
+#compNavBtn{font-size:7.6px;letter-spacing:0;}   /* «COMPARTIDOS» no cabía en los 68 px de la barra */
+.btn-compartir{display:inline-flex;align-items:center;gap:7px;background:rgba(201,160,64,.1);color:#f3dfa6;
+  border:1px solid rgba(201,160,64,.45);font-weight:700;}
+.btn-compartir:hover{background:rgba(201,160,64,.2);color:#fff3d0;}
+.btn-compartir svg{width:15px;height:15px;flex-shrink:0;}
+html.panel-ajeno #labNavBtn, html.panel-ajeno #btnCompartir{display:none!important;}
+html.panel-ajeno.solo-ver .header .btn-primary, html.panel-ajeno.solo-ver .fab{display:none!important;}
+/* la franja que dice de quién es el panel que ves */
+.pm-ajeno{display:flex;align-items:center;gap:12px;padding:9px 22px;flex-shrink:0;
+  background:linear-gradient(90deg,rgba(201,160,64,.2),rgba(201,160,64,.06));border-bottom:1px solid rgba(201,160,64,.35);}
+.pm-ajeno[hidden]{display:none;}
+.pa-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.pa-txt b{font-size:13.5px;font-weight:700;color:#fff3d0;text-wrap:pretty;}
+.pa-txt i{font-style:normal;font-size:11.5px;color:#c9b88f;text-wrap:pretty;}
+.pa-volver{background:linear-gradient(135deg,#e7c874,#c9a040);color:#1a1204;border:none;border-radius:9px;
+  padding:8px 14px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.pa-volver:hover{filter:brightness(1.08);}
+/* fotos redondas: la franja, la lista de Compartir y las tarjetas */
+.pa-avi,.ps-avi,.pc-avi{flex-shrink:0;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;
+  background:rgba(201,160,64,.16);border:1px solid rgba(201,160,64,.45);color:#f3dfa6;font-weight:800;}
+.pa-avi{width:30px;height:30px;font-size:13px;}
+.ps-avi{width:36px;height:36px;font-size:14px;}
+.pc-avi{width:46px;height:46px;font-size:18px;}
+.pa-avi img,.ps-avi img,.pc-avi img{width:100%;height:100%;object-fit:cover;display:block;}
+/* Compartidos */
+#pmCompPanel{display:none;flex-direction:column;gap:16px;padding:18px 22px 40px;overflow:auto;flex:1;}
+.pc-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
+.pc-card{display:flex;align-items:center;gap:13px;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  background:rgba(13,24,48,.72);border:1px solid var(--border);border-radius:14px;padding:14px 15px;transition:.15s;}
+.pc-card:hover{border-color:rgba(201,160,64,.6);transform:translateY(-2px);}
+.pc-card.on{border-color:rgba(201,160,64,.75);background:rgba(201,160,64,.1);cursor:default;transform:none;}
+.pc-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.pc-who b{font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pc-who i{font-style:normal;font-size:11.5px;color:var(--muted);text-wrap:pretty;}
+.pc-ir{font-size:11.5px;font-weight:800;color:var(--accent);white-space:nowrap;}
+.pc-card.on .pc-ir{color:#f3dfa6;}
+.pc-sec{font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;margin:12px 0 0;}
+.pc-vacio{font-size:13px;color:var(--muted);line-height:1.55;text-wrap:pretty;max-width:520px;
+  border:1px dashed rgba(201,160,64,.3);border-radius:14px;padding:16px 18px;}
+.pc-cargando{font-size:12.5px;color:var(--muted);padding:6px 0;}
+/* la ventanita de Compartir */
+.pm-share{position:fixed;inset:0;z-index:7000;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(2,5,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .18s;}
+.pm-share.open{opacity:1;pointer-events:auto;}
+.ps-card{width:100%;max-width:520px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;
+  background:#0a1226;border:1px solid rgba(201,160,64,.35);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.6);
+  transform:translateY(10px) scale(.98);transition:transform .2s;}
+.pm-share.open .ps-card{transform:none;}
+.ps-head{display:flex;gap:14px;align-items:flex-start;padding:18px 20px 14px;border-bottom:1px solid var(--border);}
+.ps-t{font-size:18px;font-weight:800;color:#fff3d0;}
+.ps-s{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5;text-wrap:pretty;}
+.ps-s b{color:#f3dfa6;font-weight:700;}
+.ps-x{margin-left:auto;flex-shrink:0;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.ps-x:hover{color:#fff;border-color:rgba(201,160,64,.5);}
+.ps-x svg{width:15px;height:15px;}
+.ps-list{overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:4px;}
+.ps-row{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:12px;}
+.ps-row:hover{background:rgba(255,255,255,.03);}
+.ps-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.ps-who b{font-size:13.5px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ps-who i{font-style:normal;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ps-seg{display:flex;flex-shrink:0;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px;}
+.ps-seg button{border:none;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;
+  padding:6px 11px;border-radius:7px;cursor:pointer;transition:.15s;}
+.ps-seg button:hover{color:#fff;}
+.ps-seg button.on{background:linear-gradient(135deg,#e7c874,#c9a040);color:#1a1204;}
+.ps-seg button.on[data-v=""]{background:rgba(255,255,255,.1);color:#fff;}
+.ps-foot{display:flex;align-items:center;gap:12px;padding:12px 20px 16px;border-top:1px solid var(--border);}
+.ps-foot span{flex:1;font-size:12px;color:var(--muted);text-wrap:pretty;}
+.ps-foot span.err{color:#ffb0b0;}
+@media(max-width:840px){
+  .pm-ajeno{padding:9px 14px;padding-top:calc(9px + env(safe-area-inset-top));gap:10px;}
+  .pa-txt b{font-size:12.5px;} .pa-txt i{font-size:11px;}
+  .pa-volver{padding:9px 11px;font-size:12px;}
+  #pmCompPanel{padding:14px 12px 90px;}
+  .pc-lista{grid-template-columns:1fr;}
+  .btn-compartir span{display:none;}
+  .btn-compartir{padding:11px 12px;}
+  .pm-share{padding:0;align-items:flex-end;}
+  .ps-card{max-width:100%;border-radius:18px 18px 0 0;max-height:90vh;}
+  .ps-foot{padding-bottom:calc(16px + env(safe-area-inset-bottom));}
+  .ps-row{flex-wrap:wrap;gap:10px;}
+  .ps-seg{width:100%;}
+  .ps-seg button{flex:1;padding:9px 6px;font-size:13px;}
+}
+</style>
+<style id="pmClub">
+/* ══ LA CARA DEL CLUB (11 nov 2026) ══
+   Diego: «los colores del YT Planner no tienen nada que ver con la plataforma completa».
+   Valores de «ESTILO del Club (fuente única)» §5 y club-ui.css: el cielo azul con la trama,
+   tarjetas marino con cristal, títulos en Space Grotesk, el dorado de botón del Club y nada
+   de rojo de YouTube en el menú. Va al final: manda sobre la piel vieja que traía del Máster. */
+:root{--bg:#05091a;--bg2:#0b1428;--bg3:#0d1830;--bg4:#16264a;--border:rgba(120,150,200,.14);
+  --text:#fff;--muted:#a8b8d0;--accent:#c9a040;--ah:#9b7520;
+  --borde-luz:rgba(140,175,235,.22);--cristal:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.018));
+  --oro-boton:linear-gradient(135deg,#FFE7A8,#FFD97D 38%,#C9A040 78%,#B98E2E);
+  --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;--titulos:'Space Grotesk','Inter',sans-serif;}
+html,html.embed{background:#05091a!important;}
+body,html.embed body{background:transparent!important;font-family:var(--font);}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+  radial-gradient(1000px 760px at 12% 0%,rgba(30,92,232,.26),rgba(30,92,232,.1) 46%,rgba(30,92,232,0) 78%),
+  radial-gradient(860px 680px at 92% 2%,rgba(201,160,64,.16),rgba(201,160,64,.06) 44%,rgba(201,160,64,0) 76%),
+  radial-gradient(1300px 900px at 50% 112%,rgba(36,104,255,.18),rgba(36,104,255,.07) 48%,rgba(36,104,255,0) 80%);}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:3px 3px;}
+::selection{background:rgba(201,160,64,.3);}
+/* menú lateral: cristal azul y lo activo en dorado (nada de rojo ni verde) */
+/* Igual que el menú de Tareas, que está justo al lado (.glass-panel-strong): si no, quedan
+   dos barras de distinto color pegadas (Diego, 11 nov: «el color no se supone que ya había quedado?»). */
+.sidebar{background:rgba(255,255,255,.075)!important;border-right:1px solid rgba(120,150,200,.14)!important;
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);}
+.nav-btn{color:#a8b8d0;}
+.nav-btn:hover{background:rgba(255,255,255,.05)!important;color:#fff!important;}
+.nav-btn.active,.nav-btn.active[data-p]{background:rgba(201,160,64,.13)!important;color:#e8c060!important;box-shadow:inset 0 0 0 1px rgba(201,160,64,.32);}
+@media(max-width:840px){.sidebar{background:rgba(5,9,26,.94)!important;border-top:1px solid var(--borde-luz)!important;}}
+/* cabecera de cristal, título en Space Grotesk con el dorado del Club */
+/* Igual que la barra de arriba de Tareas (.glass-panel). */
+.header{background:linear-gradient(168deg,#0d1830,#080e22)!important;border-bottom:1px solid rgba(120,150,200,.14)!important;}
+.header-left h1{font-family:var(--titulos)!important;font-weight:700!important;letter-spacing:-.02em!important;
+  background:linear-gradient(180deg,#FFF3D4,#C9A040)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;}
+.header-left p{color:#a8b8d0!important;}
+/* botones: el dorado del Club con texto oscuro; los secundarios, de cristal */
+.btn-primary,.pmr-btn:not(.alt),.pa-volver,.pm-cal-today,.uz-yt button,#imgUrlBtn,#pmRefsBtn{background:var(--oro-boton)!important;color:#1a1200!important;font-weight:800!important;
+  box-shadow:0 8px 26px rgba(201,160,64,.32),0 0 0 1px rgba(255,255,255,.28) inset!important;border:none!important;}
+.btn-primary{border-radius:13px!important;}
+.btn-primary:hover,.pmr-btn:not(.alt):hover,.pa-volver:hover{filter:brightness(1.06);transform:translateY(-1px);}
+.btn-compartir,.pmr-btn.alt,.btn-ghost,.btn-secondary{background:var(--cristal)!important;color:#d6e0ee!important;border:1px solid var(--borde-luz)!important;box-shadow:none!important;}
+.btn-compartir{border-radius:13px!important;}
+.btn-compartir:hover,.pmr-btn.alt:hover{color:#fff!important;border-color:rgba(201,160,64,.55)!important;}
+.ps-seg button.on:not([data-v=""]){background:var(--oro-boton)!important;color:#1a1200!important;}
+/* tarjetas: marino con cristal, borde de luz; al pasar, el halo dorado del Club */
+.video-card,.pc-card{background:var(--cristal),#0b1428!important;border:1px solid var(--borde-luz)!important;border-radius:16px!important;box-shadow:0 10px 30px rgba(0,0,0,.4)!important;}
+.video-card:hover,.pc-card:not(.on):hover{border-color:rgba(201,160,64,.55)!important;transform:translateY(-3px);
+  box-shadow:0 22px 46px rgba(0,0,0,.6),0 0 34px -8px rgba(201,160,64,.4),0 0 0 1px rgba(255,217,125,.18) inset!important;}
+.pc-card.on{background:linear-gradient(135deg,rgba(201,160,64,.12),rgba(201,160,64,0) 55%),#0b1428!important;border-color:rgba(201,160,64,.55)!important;}
+.card-cover{background:#0d1830!important;}
+/* ventanas: el azul de ventana del Club, radio 22 */
+.modal,.rec-modal,.ps-card{background:linear-gradient(170deg,#0e1a33,#080f22)!important;border:1px solid var(--borde-luz)!important;border-radius:22px!important;box-shadow:0 30px 80px rgba(0,0,0,.6)!important;}
+.overlay,.pm-share{background:rgba(3,6,18,.72)!important;}
+.modal-head-title,#recTitle,.ps-t,.pmr-t,.pm-cal-title{font-family:var(--titulos)!important;letter-spacing:-.01em;}
+.modal input:focus,.modal textarea:focus,#pmrYt:focus{border-color:rgba(36,104,255,.6)!important;box-shadow:0 0 0 3px rgba(36,104,255,.16)!important;outline:none;}
+/* lienzos y agenda sobre el cielo, no sobre negro */
+#treeCanvas{background-color:transparent!important;}
+#labWrap{background:
+  radial-gradient(1000px 760px at 12% 0%,rgba(30,92,232,.26),rgba(30,92,232,.1) 46%,rgba(30,92,232,0) 78%),
+  radial-gradient(860px 680px at 92% 2%,rgba(201,160,64,.16),rgba(201,160,64,.06) 44%,rgba(201,160,64,0) 76%),
+  radial-gradient(1300px 900px at 50% 112%,rgba(36,104,255,.18),rgba(36,104,255,.07) 48%,rgba(36,104,255,0) 80%),
+  #05091a!important;}   /* el LAB tapa la cabecera: cielo del Club, pero opaco */
+.pm-cal-cell{background:rgba(11,20,40,.72)!important;border-color:var(--border)!important;}
+.pm-cal-cell:hover{border-color:rgba(201,160,64,.45)!important;}
+.pm-cal-side{background:var(--cristal),#0b1428!important;border-color:var(--borde-luz)!important;}
+#cloudToast{background:#0d1830!important;border-color:var(--borde-luz)!important;}
+.pm-ajeno{background:linear-gradient(90deg,rgba(201,160,64,.18),rgba(30,92,232,.08))!important;}
+/* ── CALENDARIO CON PORTADAS (23 nov 2026) ──
+   Diego: «en el calendario necesito que salgan las portadas de los videos para
+   arrastrarlos al calendario; solo arrastrar y ya quedan en esa fecha». La lista de
+   la derecha deja de ser texto: cada video es su portada, y se arrastra a un día.
+   Soltarla en «Sin fecha todavía» le quita el día. */
+.pm-cal-side{width:300px;}
+.pm-cal-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-bottom:4px;}
+.pm-cal-lista .pm-cal-empty{grid-column:1/-1;}
+.pm-cal-item{padding:0!important;margin:0!important;overflow:hidden;border-radius:10px!important;min-width:0;background:rgba(11,20,40,.85)!important;
+  -webkit-user-select:none;user-select:none;}
+.pm-cal-item-cov{position:relative;aspect-ratio:16/9;background:var(--bg2);overflow:hidden;}
+.pm-cal-item-cov img,.pm-cal-item-cov>div,.pm-cal-pill-cov img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;pointer-events:none;}
+.pm-cal-item-cov .card-cover-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:var(--muted);}
+.pm-cal-item-cov .card-cover-icon svg{width:22px;height:22px;}
+.pm-cal-item-d .badge{background:none!important;padding:0;font-size:8.5px;letter-spacing:.3px;}
+.pm-cal-item-t{white-space:normal!important;text-overflow:clip!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;font-size:10.5px!important;line-height:1.3;padding:6px 8px 0;text-wrap:pretty;}
+.pm-cal-item-d{font-size:9.5px!important;padding:2px 8px 7px;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pm-cal-item.levantado,.pm-cal-pill-cov.levantado,.pm-cal-pill.levantado{opacity:.35;}
+#pmCalPanel.arrastrando .pm-cal-cell:not(.off){border-style:dashed!important;border-color:rgba(201,160,64,.32)!important;}
+#pmCalPanel .pm-cal-cell.dragover{border-style:solid!important;border-color:var(--accent)!important;background:rgba(201,160,64,.12)!important;}
+.pm-cal-zona{border-radius:10px;transition:background .15s,box-shadow .15s;}
+#pmCalPanel.arrastrando.con-fecha .pm-cal-zona{box-shadow:0 0 0 1px rgba(201,160,64,.32);}
+#pmCalPanel .pm-cal-zona.dragover{background:rgba(201,160,64,.1);box-shadow:0 0 0 2px var(--accent)!important;}
+.pm-cal-hint{text-wrap:pretty;}
+/* HOY se distingue de un vistazo (23 nov 2026, Diego: «todo el calendario se ve igual»):
+   número en círculo dorado, etiqueta «HOY», la celda con brillo dorado y su día de la semana marcado. */
+#pmCalPanel .pm-cal-cell.today{background:linear-gradient(180deg,rgba(201,160,64,.2),rgba(201,160,64,.05) 70%)!important;
+  border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent),0 0 22px rgba(201,160,64,.22)!important;}
+.pm-cal-cell.today .pm-cal-d{display:flex;align-items:center;gap:6px;}
+.pm-cal-cell.today .pm-cal-d b{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:999px;
+  background:var(--oro-boton);color:#1a1200;font-size:10.5px;font-weight:800;box-shadow:0 2px 8px rgba(201,160,64,.35);}
+.pm-cal-hoy{font-size:8.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#FFE7A8;}
+@media(max-width:700px){.pm-cal-cell.today .pm-cal-d{flex-direction:column;align-items:flex-start;gap:3px;}.pm-cal-hoy{font-size:7.5px;letter-spacing:.3px;}}
+.pm-cal-names>div.hoy{color:#1a1200!important;background:var(--oro-boton);border-radius:6px;}
+/* ── CLIC DERECHO EN LAS PORTADAS (23 nov 2026): menú propio con los colores del Club ── */
+#pmMenu{position:fixed;z-index:99990;width:264px;padding:6px;border-radius:14px;color:#fff;font-family:inherit;
+  background:linear-gradient(180deg,rgba(20,30,58,.98),rgba(9,15,32,.98));border:1px solid rgba(201,160,64,.3);
+  box-shadow:0 18px 50px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.05);
+  opacity:0;transform:scale(.97);transition:opacity .12s,transform .12s;pointer-events:none;visibility:hidden;}
+#pmMenu.on{opacity:1;transform:none;pointer-events:auto;visibility:visible;}
+.pmm-t{font-size:11px;font-weight:700;color:var(--muted);padding:6px 10px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pmm-i{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:none;background:none;color:#e8edf7;
+  font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.2;border-radius:9px;cursor:pointer;text-align:left;}
+.pmm-i svg{width:15px;height:15px;flex-shrink:0;color:#c9a040;}
+.pmm-i span{flex:1;min-width:0;}
+.pmm-i i{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:500;white-space:nowrap;}
+.pmm-i:hover,.pmm-i:focus-visible{background:rgba(201,160,64,.13);outline:none;}
+.pmm-i.rojo{color:#ff9a9a;}.pmm-i.rojo svg{color:#ff6b6b;}.pmm-i.rojo:hover,.pmm-i.rojo:focus-visible{background:rgba(255,80,80,.13);}
+.pmm-sep{height:1px;background:rgba(120,150,200,.14);margin:5px 6px;}
+.pmm-h{font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--accent);padding:5px 10px 5px;}
+.pmm-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0 6px 4px;}
+.pmm-st button{border:1px solid transparent;cursor:pointer;font-family:inherit;font-size:9px;font-weight:800;letter-spacing:.1px;
+  text-transform:uppercase;padding:7px 2px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pmm-st button.on{border-color:currentColor;}
+.pmm-st button:hover,.pmm-st button:focus-visible{filter:brightness(1.3);outline:none;border-color:currentColor;}
+.video-card.oculta{opacity:.45;}
+.pm-ocultos{margin:16px 0 4px;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:rgba(11,20,40,.7);
+  color:var(--muted);font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;}
+.pm-ocultos:hover{color:#fff;border-color:rgba(201,160,64,.5);}
+.pm-cal-foco{outline:2px solid #FFE7A8;outline-offset:2px;}
+/* ── PUBLICADOS separados por una línea (23 nov 2026) ── */
+.pm-sep-pub{display:flex;align-items:center;gap:12px;margin:26px 0 14px;}
+.pm-sep-pub i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,160,64,.55),rgba(201,160,64,.08));}
+.pm-sep-pub-t{display:inline-flex;align-items:center;gap:7px;font-family:var(--titulos,inherit);font-size:11px;font-weight:800;
+  letter-spacing:.9px;text-transform:uppercase;color:#e8c060;white-space:nowrap;}
+.pm-sep-pub-t b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;
+  background:rgba(201,160,64,.16);border:1px solid rgba(201,160,64,.35);font-size:10.5px;color:#FFE7A8;letter-spacing:0;}
+.pm-sep-pub-s{font-size:10.5px;color:var(--muted);white-space:nowrap;}
+@media(max-width:560px){.pm-sep-pub-s{display:none;}}
+/* «REFERENCIAS» no cabía en la app de escritorio: se cortaba por la izquierda */
+#refsNavBtn{font-size:7.6px;letter-spacing:0;}
+</style>
 </head>
 <body>
 
@@ -992,7 +1318,7 @@ opacity:0;transition:opacity .3s;z-index:1;}
       <div id="introIni"></div>
       <div id="introName"></div>
     </div>
-    <div class="login-sub">Organiza y planifica tus próximos videos de YouTube. Tu contenido se guarda en la nube con tu cuenta del Máster y lo ves desde cualquier dispositivo.</div>
+    <div class="login-sub">Organiza y planifica tus próximos videos de YouTube. Tu contenido se guarda en la nube con tu cuenta del Club y lo ves desde cualquier dispositivo.</div>
     <a class="google-btn" id="panelBtn" href="/" target="_top" style="display:none;text-decoration:none">← Volver a la plataforma</a>
     <div class="login-status" id="loginStatus"></div>
     <div class="login-alt" id="loginAlt" style="display:none">
@@ -1002,6 +1328,23 @@ opacity:0;transition:opacity .3s;z-index:1;}
 </div>
 
 <div id="cloudToast"></div>
+
+<!-- ═══ COMPARTIR MI PANEL ═══ -->
+<div id="pmShare" class="pm-share" onclick="if(event.target===this)pmCierraCompartir()">
+  <div class="ps-card" role="dialog" aria-modal="true" aria-labelledby="psT">
+    <div class="ps-head">
+      <div>
+        <div class="ps-t" id="psT">Compartir mi panel</div>
+        <div class="ps-s">Marca qué administradores pueden entrar a tu panel. Lo encuentran en <b>COMPARTIDOS</b>.<br><b>Ver</b>: lo abren sin cambiar nada. <b>Editar</b>: también pueden mover y escribir.</div>
+      </div>
+      <button class="ps-x" onclick="pmCierraCompartir()" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="ps-list" id="psList"></div>
+    <div class="ps-foot"><span id="psEstado"></span><button class="pmr-btn" onclick="pmCierraCompartir()">Listo</button></div>
+  </div>
+</div>
 
 <!-- ═══ SIDEBAR ═══ -->
 <aside class="sidebar">
@@ -1025,24 +1368,24 @@ opacity:0;transition:opacity .3s;z-index:1;}
   </button>
 
   <div class="sidebar-sep"></div>
-  <button class="nav-btn" data-p="spy" id="spyNavBtn" onclick="openYtSpy(this)" title="Investigar canales YouTube">
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-    SPY
+  <button class="nav-btn" data-p="lab" id="labNavBtn" onclick="abrirLab(this)" title="Laboratorio de portadas — lienzo libre">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6.5L4.2 18A2 2 0 0 0 6 21h12a2 2 0 0 0 1.8-3L15 9.5V3"/><path d="M8 3h8M7.5 14h9"/></svg>
+    LAB
   </button>
-  <button class="nav-btn" data-p="cover" id="coverNavBtn" onclick="pmProximamente()" title="Constructor de portadas — próximamente" style="opacity:.45">
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zm-10-7l-3 4h8l-2.5-3.5-2 2.5z"/></svg>
-    🔒 PORTADAS
+  <button class="nav-btn" data-p="comp" id="compNavBtn" onclick="pmOpenComp(this)" title="Los paneles que otros administradores te compartieron">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    COMPARTIDOS
   </button>
 
-  <div class="pm-ver" style="margin-top:auto;padding:6px 0 2px;font-size:9px;color:rgba(201,160,64,.55);letter-spacing:.06em;font-weight:700;">v10.76</div>
-  <div class="sidebar-profile" id="sidebarProfile" style="display:none">
-    <img class="sb-avatar" id="sbAvatar" src="" alt="">
-    <button class="sb-logout" id="sbLogout" title="Volver a la plataforma" onclick="if(window.top!==window.self){window.top.location.href='/';}else{window.location.href='/';}">← Panel</button>
-  </div>
+  <!-- Aquí abajo había otra foto de perfil con un «← Panel» y el número de
+       versión. El Panel ya trae los suyos en la barra de arriba: era todo
+       repetido. -->
 </aside>
 
 <!-- ═══ MAIN ═══ -->
 <main class="main">
+  <!-- De quién es el panel que ves: solo sale con el panel de otra persona -->
+  <div id="pmAjeno" class="pm-ajeno" hidden></div>
   <header class="header">
     <div class="header-left">
       <h1 id="platTitle">YouTube Planner</h1>
@@ -1053,6 +1396,10 @@ opacity:0;transition:opacity .3s;z-index:1;}
         <button class="view-btn active" onclick="setView('board',this)">Board</button>
         <button class="view-btn" onclick="setView('grid',this)">Grid</button>
       </div>
+      <button class="btn btn-compartir" id="btnCompartir" onclick="pmAbreCompartir()" title="Elige qué administradores pueden ver tu panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        <span>Compartir</span>
+      </button>
       <button class="btn btn-primary" onclick="openModal()">+ Nuevo video</button>
     </div>
   </header>
@@ -1072,17 +1419,60 @@ opacity:0;transition:opacity .3s;z-index:1;}
       </svg>
     </div>
     <div class="tree-toolbar">
-      <span class="tree-hint">Arrastra tarjetas · Shift+clic para seleccionar · Drag en canvas para selección grupal · Scroll/pinch para zoom · Dos dedos para mover</span>
+      <span class="tree-hint">Clic derecho y arrastra para moverte · Rueda para zoom · Arrastre izquierdo para seleccionar · Clic en un punto y suelta sobre otra tarjeta para unirlas</span>
       <div class="tz-sep"></div>
       <button class="tz-btn" onclick="treeZoomOut()">−</button>
       <span class="tz-label" id="zoomLabel">100%</span>
       <button class="tz-btn" onclick="treeZoomIn()">+</button>
-      <button class="tz-btn" onclick="treeResetView()" style="font-size:10px;width:auto;padding:0 7px;">Reset</button>
+      <button class="tz-btn" onclick="treeResetView()" style="font-size:10px;width:auto;padding:0 7px;">Centrar</button>
       <div class="tz-sep"></div>
-      <button id="delSelBtn" class="tz-del-btn" onclick="deleteSelectedNodes()" style="display:none">🗑 Eliminar selección (<span id="selCount">0</span>)</button>
-      <button id="delEdgeBtn" class="tz-del-btn" onclick="deleteSelectedEdge()" style="display:none">🗑 Eliminar flecha</button>
+      <button id="delSelBtn" class="tz-del-btn" onclick="deleteSelectedNodes()" style="display:none">Eliminar selección (<span id="selCount">0</span>)</button>
+      <button id="delEdgeBtn" class="tz-del-btn" onclick="deleteSelectedEdge()" style="display:none">Eliminar flecha</button>
     </div>
   </div>
+
+  <!-- ═══ LAB — laboratorio de portadas ═══ -->
+  <div id="labWrap">
+    <div id="labCanvas">
+      <div id="labMundo"></div>
+      <svg id="labSvg" width="100%" height="100%"></svg>
+      <!-- las guías de alineación, por encima de todo lo demás -->
+      <svg id="labGuiasSvg" width="100%" height="100%"><g id="labGuias"></g></svg>
+      <div id="labSelBox"></div>
+      <div class="lab-vacio" id="labVacio">
+        <b>Tu laboratorio de portadas</b>
+        <p>Pega una captura con <kbd>⌘V</kbd>, o el enlace de un video de YouTube y entra
+          con su portada. Suelta imágenes encima, escribe una nota o dibuja. Doble clic en el
+          vacío para escribir. Clic derecho para moverte y la rueda hace zoom.</p>
+      </div>
+    </div>
+    <div class="lab-barra">
+      <button class="lab-h on" data-h="sel" title="Seleccionar (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6 1.7-2.6 5.8z"/></svg></button>
+      <button class="lab-h" data-h="mano" title="Mover la hoja (H)"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5a5.5 5.5 0 0 1-5.5 5.5h-1A6.5 6.5 0 0 1 5 14.5V12a1.5 1.5 0 0 1 3 0"/></svg></button>
+      <span class="lab-sep"></span>
+      <button class="lab-h" data-h="nota" title="Nota (N)"><svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4z"/><path d="M20 14h-6v6"/></svg></button>
+      <button class="lab-h" data-h="texto" title="Texto (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
+      <button class="lab-h" data-h="rect" title="Rectángulo (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg></button>
+      <button class="lab-h" data-h="elipse" title="Elipse (O)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="7"/></svg></button>
+      <button class="lab-h" data-h="flecha" title="Flecha (F)"><svg viewBox="0 0 24 24"><path d="M4 19L20 5M20 5h-7M20 5v7"/></svg></button>
+      <button class="lab-h" data-h="lapiz" title="Lápiz (L)"><svg viewBox="0 0 24 24"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11z"/><path d="M14.5 5.5L17 3l4 4-2.5 2.5"/></svg></button>
+      <span class="lab-sep"></span>
+      <button class="lab-h" id="labBorra" title="Vaciar el lienzo"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    </div>
+    <div class="lab-props" id="labProps">
+      <div id="labPaleta" style="display:flex;gap:6px"></div>
+      <span class="lab-sep"></span>
+      <div class="lab-gr" id="labGrosor"></div>
+    </div>
+    <div class="lab-zoom">
+      <button id="labMenos">−</button>
+      <span id="labZoomLabel">100%</span>
+      <button id="labMas">+</button>
+      <button id="labReset" style="width:auto;padding:0 9px;font-size:11px">Centrar</button>
+    </div>
+    <div class="lab-pista">V seleccionar · H mano · N nota · T texto · R rect · O elipse · F flecha · L lápiz · ⌘V pegar</div>
+  </div>
+
 
   <!-- ═══ REFERENCIAS (Máster) ═══ -->
   <div id="pmRefsPanel">
@@ -1094,12 +1484,17 @@ opacity:0;transition:opacity .3s;z-index:1;}
       <div class="pmr-acts">
         <input id="pmrYt" placeholder="Pega el link de un video de YouTube…">
         <button class="pmr-btn" onclick="pmRefsYt()">Traer portada</button>
-        <button class="pmr-btn alt" onclick="document.getElementById('pmrFile').click()">＋ Subir imagen</button>
-        <button class="pmr-btn alt" onclick="pmRefsPaint()" title="Volver a leer tus portadas">↻</button>
+        <button class="pmr-btn alt" onclick="document.getElementById('pmrFile').click()">Subir imagen</button>
+        <button class="pmr-btn alt" onclick="pmRefsPaint()" title="Volver a leer tus portadas" aria-label="Volver a leer tus portadas" style="display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
         <input type="file" id="pmrFile" accept="image/*" multiple style="display:none" onchange="pmRefsUp(event)">
       </div>
     </div>
     <div id="pmrBody"></div>
+  </div>
+
+  <!-- ═══ COMPARTIDOS: los paneles que otros administradores te abrieron ═══ -->
+  <div id="pmCompPanel">
+    <div id="pcBody"></div>
   </div>
   <!-- ═══ CALENDARIO (Máster) ═══ -->
   <div id="pmCalPanel">
@@ -1112,57 +1507,14 @@ opacity:0;transition:opacity .3s;z-index:1;}
       </div>
       <div class="pm-cal-names"><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div></div>
       <div class="pm-cal-grid" id="pmCalGrid"></div>
-      <div class="pm-cal-hint">Toca un día vacío para planear un video con esa fecha · toca un video para abrirlo.</div>
+      <div class="pm-cal-hint">Arrastra una portada a un día y queda programada para esa fecha. Para quitarle el día, regrésala a «Sin fecha todavía». Toca un día vacío para crear un video con esa fecha.</div>
     </div>
     <div class="pm-cal-side">
-      <div class="pm-cal-side-hd">📅 Próximos programados</div>
+      <div class="pm-cal-side-hd">Próximos programados</div>
       <div id="pmCalUpcoming"></div>
-      <div class="pm-cal-side-hd">🗂 Sin fecha todavía</div>
-      <div id="pmCalNoDate"></div>
-    </div>
-  </div>
-
-  <!-- ═══ YT SPY PANEL ═══ -->
-  <div id="ytSpyPanel">
-    <div class="spy-mode-row">
-      <button class="spy-mode-tab active" id="spyModeCanal" onclick="spySetMode('canal')">🔎 Buscar canal</button>
-      <button class="spy-mode-tab" id="spyModeTema" onclick="spySetMode('tema')">🎯 Buscar tema</button>
-    </div>
-    <div class="spy-search-row">
-      <input type="text" id="spyInp" class="spy-inp" placeholder="Nombre del canal, @handle, URL de YouTube o Channel ID..." onkeydown="if(event.key==='Enter')spySearch()">
-      <button class="spy-go-btn" onclick="spySearch()">🔍 Investigar</button>
-    </div>
-    <div class="spy-niche">
-      <div class="spy-niche-l">🔥 Explora un nicho — portadas y canales top del tema</div>
-      <div class="spy-niche-chips">
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Finanzas personales')">Finanzas personales</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Negocios y emprendimiento')">Negocios y emprendimiento</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Marketing digital')">Marketing digital</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Desarrollo personal')">Desarrollo personal</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Fitness y gym')">Fitness y gym</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Salud y bienestar')">Salud y bienestar</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Relaciones')">Relaciones</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Tecnología')">Tecnología</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Inteligencia artificial')">Inteligencia artificial</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Gaming')">Gaming</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Educación e idiomas')">Educación e idiomas</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Viajes')">Viajes</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Cocina y recetas')">Cocina y recetas</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Belleza y moda')">Belleza y moda</button>
-        <button class="spy-niche-chip" onclick="pmSpyNiche('Espiritualidad')">Espiritualidad</button>
-      </div>
-    </div>
-    <div class="spy-body">
-      <div class="spy-sidebar">
-        <div class="spy-sidebar-hd">Canales guardados</div>
-        <div id="spySavedList"></div>
-      </div>
-      <div class="spy-detail" id="spyDetail">
-        <div class="spy-empty">
-          <div class="spy-empty-i">🔭</div>
-          <div class="spy-empty-h">Investiga cualquier canal</div>
-          <div class="spy-empty-s">Escribe un nombre, @handle o URL en la barra y pulsa Investigar</div>
-        </div>
+      <div class="pm-cal-zona" id="pmCalSinZona" ondragover="pmCalSobreZona(event)" ondragleave="pmCalSaleZona(event)" ondrop="pmCalDrop(event,'')">
+        <div class="pm-cal-side-hd">Sin fecha todavía</div>
+        <div id="pmCalNoDate" class="pm-cal-lista"></div>
       </div>
     </div>
   </div>
@@ -1224,7 +1576,7 @@ opacity:0;transition:opacity .3s;z-index:1;}
       <div class="cov-tb-sep"></div>
       <button class="cov-tbtn" onclick="covZoomOut()">−</button>
       <button class="cov-tbtn" onclick="covZoomIn()">+</button>
-      <button class="cov-tbtn" onclick="covResetView()" style="font-size:10px">Reset</button>
+      <button class="cov-tbtn" onclick="covResetView()" style="font-size:10px">Centrar</button>
       <div class="cov-tb-sep"></div>
       <button class="cov-tbtn" style="color:#4cda8a;border-color:rgba(0,200,100,.25)" onclick="covExportPDF()" id="covPdfBtn">⬇ PDF</button>
       <input type="file" id="covImgInput" accept="image/*" multiple style="display:none" onchange="onCovFileInput(event)">
@@ -1302,32 +1654,31 @@ opacity:0;transition:opacity .3s;z-index:1;}
 
       <div class="tab-panel active" id="tab-info">
 
-        <!-- Portada (arriba) -->
+        <!-- El título manda: va lo primero y en grande, para saber de qué video
+             va esto antes de tocar nada más. -->
+        <div class="fgroup pm-titulo">
+          <label class="flabel">Título del video</label>
+          <input type="text" id="vTitle" placeholder="Ej: Cómo crecer en YouTube con IA en 2025..." oninput="refreshGCalBtn()">
+        </div>
+
+        <!-- Portada -->
         <div class="upload-zone" style="margin-bottom:16px" onclick="document.getElementById('imgUpload').click()">
           <input type="file" id="imgUpload" accept="image/*" onchange="onImageUpload(event)">
-          <div class="uz-icon">🖼️</div>
-          <div class="uz-main">Arrastra o haz clic — sube tu portada</div>
+          <div class="uz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m21 16-5.5-5.5L5 20"/></svg></div>
+                  <div class="uz-main">Arrastra o haz clic — sube tu portada</div>
           <div class="uz-sub">JPG · PNG · WebP</div>
         </div>
         <div class="uz-yt">
           <input type="text" id="imgUrl" placeholder="…o pega el link de un video de YouTube">
-          <button type="button" id="imgUrlBtn" onclick="pmModalYtFetch()">⬇ Obtener portada</button>
-          <button type="button" id="pmRefsBtn" onclick="pmToggleRefPop()" title="Elegir una de tus portadas guardadas">🖼 Referencias</button>
+          <button type="button" id="imgUrlBtn" onclick="pmModalYtFetch()">Obtener portada</button>
+          <button type="button" id="pmRefsBtn" onclick="pmToggleRefPop()" title="Elegir una de tus portadas guardadas">Referencias</button>
         </div>
         <div id="pmRefPop">
           <div class="pmrp-hd">Tus portadas guardadas <button class="pmrp-x" onclick="pmToggleRefPop(false)">✕</button></div>
           <div class="pmrp-body" id="pmRefPopBody"></div>
         </div>
-        <!-- Estilos de portada -->
-        <div class="sect-hd">🎨 Estilos de portada</div>
-        <div class="pm-tmpl-wrap">
-          <button type="button" class="pm-tmpl-arrow left" id="pmTmplL" onclick="pmTmplScroll(-1)">‹</button>
-          <div class="modal-tmpl-strip" id="modalTmplStrip"></div>
-          <button type="button" class="pm-tmpl-arrow right" id="pmTmplR" onclick="pmTmplScroll(1)">›</button>
-        </div>
-
         <!-- Texto sobre la portada -->
-        <div class="sect-hd">📝 Texto sobre la portada</div>
+        <div class="sect-hd">Texto sobre la portada</div>
         <div class="cover-texts">
           <div class="ct-row"><span class="ct-num">1</span><input type="text" id="coverText1" placeholder="Texto principal — impacto máximo" oninput="refreshCoverOverlay()"></div>
           <div class="ct-row"><span class="ct-num">2</span><input type="text" id="coverText2" placeholder="Subtítulo o texto secundario" oninput="refreshCoverOverlay()"></div>
@@ -1337,28 +1688,22 @@ opacity:0;transition:opacity .3s;z-index:1;}
         <div class="sect-hd" id="modalBancoHd" style="display:none">📌 Portadas guardadas (SPY)</div>
         <div class="modal-banco-strip" id="modalBancoStrip"></div>
 
-        <!-- Título del video -->
-        <div class="fgroup">
-          <label class="flabel">Título del video</label>
-          <input type="text" id="vTitle" placeholder="Ej: Cómo crecer en YouTube con IA en 2025..." oninput="refreshGCalBtn()">
-        </div>
-
         <!-- Descripción -->
         <div class="fgroup">
           <label class="flabel">Descripción / Idea principal</label>
-          <textarea id="vDesc" rows="6" style="min-height:130px" placeholder="Baja todas tus ideas aquí — ¿cuál es el ángulo del video? ¿Qué promete el título? ¿Qué incluirá el hook? ¿A quién va dirigido? Escribe todo lo que se te ocurra, sin filtros..."></textarea>
+          <textarea id="vDesc" rows="6" style="min-height:130px" placeholder="Baja todas tus ideas aquí — ¿cuál es el ángulo del video? ¿Qué promete el título? ¿Qué incluirá el gancho? ¿A quién va dirigido? Escribe todo lo que se te ocurra, sin filtros..."></textarea>
         </div>
 
         <!-- Estado del video -->
         <div class="fgroup">
           <label class="flabel">Estado del video</label>
           <select id="vStatus">
-            <option value="idea">💭 Idea</option>
-            <option value="scripting">✍️ Escribiendo guión</option>
-            <option value="filming">🎬 Grabando</option>
-            <option value="editing">✂️ Editando</option>
-            <option value="scheduled">📅 Programado</option>
-            <option value="published">✅ Publicado</option>
+            <option value="idea">Idea</option>
+            <option value="scripting">Escribiendo guion</option>
+            <option value="filming">Grabando</option>
+            <option value="editing">Editando</option>
+            <option value="scheduled">Programado</option>
+            <option value="published">Publicado</option>
           </select>
         </div>
 
@@ -1368,7 +1713,7 @@ opacity:0;transition:opacity .3s;z-index:1;}
           <div class="custom-date-wrap" id="datePickerWrap">
             <button type="button" class="custom-date-btn" id="datePickerBtn" onclick="toggleDatePicker()">
               <span id="datePickerLabel">Seleccionar fecha</span>
-              <span style="font-size:14px;opacity:.6">📅</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
             </button>
             <div class="date-picker-popup" id="datePickerPopup" style="display:none">
               <div class="dp-header">
@@ -1392,7 +1737,7 @@ opacity:0;transition:opacity .3s;z-index:1;}
 
         <!-- Ocultos: preview (para guardar el cover) + paletas -->
         <div style="display:none">
-          <div class="cover-preview" id="coverPreview"><span id="coverIcon">🎬</span>
+          <div class="cover-preview" id="coverPreview"><span id="coverIcon"></span>
             <div class="cover-text-overlay" id="coverTextOverlay"><span class="cto1" id="cto1"></span><span class="cto2" id="cto2"></span><span class="cto3" id="cto3"></span></div>
           </div>
           <div id="colorPalette"></div>
@@ -1404,8 +1749,8 @@ opacity:0;transition:opacity .3s;z-index:1;}
     </div><!-- /modal-body -->
 
     <div class="modal-foot">
-      <button class="btn btn-danger" id="deleteBtn" onclick="deleteVideo()" style="display:none">🗑 Eliminar</button>
-      <a id="gcalBtn" class="btn btn-gcal" href="#" target="_blank" rel="noopener" style="display:none">📅 Google Calendar</a>
+      <button class="btn btn-danger" id="deleteBtn" onclick="deleteVideo()" style="display:none">Eliminar</button>
+      <a id="gcalBtn" class="btn btn-gcal" href="#" target="_blank" rel="noopener" style="display:none">Google Calendar</a>
       <div class="foot-right">
         <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
         <button class="btn btn-primary" onclick="saveVideo()">Guardar</button>
@@ -1526,12 +1871,12 @@ const MATRIX_KEY= 'content_matrix_v1';
 const CW = 210, CH = 160;
 
 const STATUSES=[
-  {k:'idea',      label:'Idea',       emoji:'💭'},
-  {k:'scripting', label:'Guión',      emoji:'✍️'},
-  {k:'filming',   label:'Grabando',   emoji:'🎬'},
-  {k:'editing',   label:'Editando',   emoji:'✂️'},
-  {k:'scheduled', label:'Programado', emoji:'📅'},
-  {k:'published', label:'Publicado',  emoji:'✅'},
+  {k:'idea',      label:'Idea',       emoji:''},
+  {k:'scripting', label:'Guión',      emoji:''},
+  {k:'filming',   label:'Grabando',   emoji:''},
+  {k:'editing',   label:'Editando',   emoji:''},
+  {k:'scheduled', label:'Programado', emoji:''},
+  {k:'published', label:'Publicado',  emoji:''},
 ];
 
 const PLATS={
@@ -1615,7 +1960,10 @@ const setPTree=(p,pt)=>{const t=loadTree();t[p]=pt;saveTree(t);};
 /* ════════════════════════════════════
    GLOBAL STATE
 ════════════════════════════════════ */
-let plat='youtube', view='board', editId=null;
+/* Una sola vista para el tablero: las tarjetas (Diego, 11 nov 2026: «ya define la
+   estética de esta herramienta»). Antes arrancaba en columnas y, después de pasar por
+   el LAB, salía en tarjetas: cambiaba sola. */
+let plat='youtube', view='grid', editId=null;
 let spyActive=false, spyCurId=null, spyVidMode='top';
 let covActive=false, covProjId=null;
 let covDrawing=false, covCurStroke=null, covCurSvgPath=null;
@@ -1628,6 +1976,22 @@ let sortables=[];
 
 // Tree canvas
 let treePan={x:200,y:120}, treeZoom=1;
+
+/* ══ DÓNDE ME QUEDÉ ══
+   Al recargar, la herramienta volvía al tablero de YouTube y el lienzo al
+   punto de partida. Si estabas trabajando en una esquina del árbol, tocaba
+   volver a buscarla. Ahora se recuerda la vista y la posición. */
+const SITIO='planner_sitio_v1';
+function guardaSitio(){
+  try{ localStorage.setItem(SITIO, JSON.stringify({
+    plat, view, pan:treePan, zoom:treeZoom })); }catch(e){}
+}
+/* lab.js corre en su propio ámbito: necesita una puerta para decir que la
+   vista ahora es el laboratorio. */
+window.__apuntaVista=function(v){ try{ view=v; guardaSitio(); }catch(e){} };
+function leeSitio(){
+  try{ return JSON.parse(localStorage.getItem(SITIO)||'null'); }catch(e){ return null; }
+}
 let isPanning=false, panStart=null, panOrig=null;
 let dragNodeId=null, dragStart=null, dragNodeOrig=null, nodeMoved=false;
 let dragGroupOrig=null; // orig positions for multi-drag
@@ -1647,14 +2011,32 @@ function setActiveNav(sel){
   document.querySelectorAll('.sidebar .nav-btn').forEach(b=>b.classList.remove('active'));
   const el = typeof sel==='string' ? document.querySelector(sel) : sel;
   if(el) el.classList.add('active');
+  arribaDelTodo();
+  setTimeout(guardaSitio,60);
+}
+
+/* Cada herramienta abría donde se había quedado el scroll de la anterior, y
+   lo primero que veías era la mitad de una vista previa. Todas empiezan
+   arriba. */
+function arribaDelTodo(){
+  const sube=()=>{
+    window.scrollTo(0,0);
+    document.querySelectorAll('.main, #boardWrap, .board-wrap, .view-scroll, #main')
+      .forEach(e=>{ if(e) e.scrollTop=0; });
+    const m=document.querySelector('.main'); if(m) m.scrollTop=0;
+  };
+  sube();
+  requestAnimationFrame(sube);
+  setTimeout(sube,70);
 }
 
 function switchPlatform(p,btn){
+  if(typeof cerrarLab==="function") cerrarLab();
   if(spyActive)closeYtSpy();
   if(covActive)closeCoverAll();
   plat=p;
   // El botón del planificador siempre regresa al tablero (si venías del Árbol)
-  if(view==='tree') view='board';
+  if(view!=='grid') view='grid';
   setActiveNav(btn);
   // Mostrar tablero, ocultar árbol
   document.getElementById('boardWrap').style.display='';
@@ -1680,6 +2062,7 @@ function setView(v,btn){
 }
 
 function openTreeFromSidebar(btn){
+  if(typeof cerrarLab==="function") cerrarLab();
   if(spyActive)closeYtSpy();
   if(covActive)closeCoverAll();
   view='tree';
@@ -1715,7 +2098,7 @@ function buildKanban(wrap,videos){
     const stV=videos.filter(v=>v.status===st.k);
     const col=document.createElement('div');col.className='column';
     const head=document.createElement('div');head.className='col-header';
-    head.innerHTML=`<span class="col-title">${st.emoji} ${st.label}<span class="col-count" id="cnt-${st.k}">${stV.length}</span></span>`;
+    head.innerHTML=`<span class="col-title">${st.label}<span class="col-count" id="cnt-${st.k}">${stV.length}</span></span>`;
     col.appendChild(head);
     const list=document.createElement('div');list.className='cards-list';list.dataset.status=st.k;
     stV.forEach(v=>list.appendChild(makeCard(v)));
@@ -1727,40 +2110,71 @@ function buildKanban(wrap,videos){
   wrap.appendChild(board);
 }
 
+/* Fecha de publicación para ordenar: la que tiene el video; si no tiene, el día en que se
+   marcó como publicado (publicadoEn). Lo que no tiene ninguna va al final. */
+function pmClavePub(v){ if(v.date)return v.date; if(!v.publicadoEn)return ''; const d=new Date(v.publicadoEn);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function pmOrdenPublicados(a,b){
+  const ka=pmClavePub(a), kb=pmClavePub(b);
+  if(ka!==kb){ if(!ka)return 1; if(!kb)return -1; return ka<kb?1:-1; }
+  return (b.publicadoEn||0)-(a.publicadoEn||0);
+}
 function buildGrid(wrap,videos){
-  if(!videos.length){wrap.innerHTML=`<div class="empty-state"><div class="ei">🎬</div><h3>Sin videos todavía</h3></div>`;return;}
+  if(!videos.length){wrap.innerHTML=`<div class="empty-state"><div class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9.2 5 2.8-5 2.8z" fill="currentColor"/></svg></div><h3>Sin videos todavía</h3></div>`;return;}
   const grid=document.createElement('div');grid.className='grid';grid.id='gridEl';
-  videos.forEach(v=>grid.appendChild(makeCard(v)));
+  /* Los ocultos (clic derecho › Ocultar) no salen, salvo con «Ver ocultos» */
+  const ocultos=videos.filter(v=>v.oculto).length;
+  const aLaVista=videos.filter(v=>window.pmVerOcultos||!v.oculto);
+  /* 23 nov 2026, Diego: «los que ya estén publicados, una línea de separación y en el orden en
+     el que están publicados». Arriba lo que está en proceso, en el orden que tú le das; abajo,
+     tras la línea, lo publicado por su fecha de publicación (el más reciente primero; sin
+     fecha, por cuándo se marcó como publicado, y al final). */
+  aLaVista.filter(v=>v.status!=='published').forEach(v=>grid.appendChild(makeCard(v)));
   wrap.appendChild(grid);
+  const publicados=aLaVista.filter(v=>v.status==='published').sort(pmOrdenPublicados);
+  if(publicados.length){
+    const sep=document.createElement('div');sep.className='pm-sep-pub';
+    sep.innerHTML='<span class="pm-sep-pub-t">Publicados<b>'+publicados.length+'</b></span><i></i><span class="pm-sep-pub-s">del más reciente al más antiguo</span>';
+    wrap.appendChild(sep);
+    const gp=document.createElement('div');gp.className='grid pm-grid-pub';gp.id='gridPub';
+    publicados.forEach(v=>gp.appendChild(makeCard(v)));
+    wrap.appendChild(gp);
+  }
+  if(ocultos){
+    const b=document.createElement('button');b.className='pm-ocultos';
+    b.textContent=window.pmVerOcultos?'Esconder los ocultos':('Ver '+ocultos+(ocultos===1?' video oculto':' videos ocultos'));
+    b.onclick=()=>{window.pmVerOcultos=!window.pmVerOcultos;render();};
+    wrap.appendChild(b);
+  }
   sortables.push(Sortable.create(grid,{animation:150,ghostClass:'sortable-ghost',chosenClass:'sortable-chosen',draggable:'.video-card',onEnd:onGridDragEnd}));
 }
 
 function makeCard(video){
-  const card=document.createElement('div');card.className='video-card';card.dataset.id=video.id;
+  const card=document.createElement('div');card.className='video-card'+(video.oculto?' oculta':'');card.dataset.id=video.id;
   const st=STATUSES.find(s=>s.k===video.status)||STATUSES[0];
   card.innerHTML=`
     <div class="card-cover">${coverInner(video.cover)}</div>
     <div class="card-body">
       <div class="card-title">${esc(video.title||'Sin título')}</div>
       <div class="card-footer">
-        <span class="badge b-${video.status}">${st.emoji} ${st.label}</span>
+        <span class="badge b-${video.status}">${st.label}</span>
         ${video.ideas?.length?`<span class="card-ideas">💡 ${video.ideas.length}</span>`:''}
       </div>
-      ${video.date?`<div class="card-date">📅 ${fmtDate(video.date)}</div>`:''}
+      ${video.date?`<div class="card-date">${fmtDate(video.date)}</div>`:''}
     </div>`;
   card.addEventListener('click',()=>openModal(video.id));
   return card;
 }
 
 function coverInner(c){
-  if(!c||c.type==='none') return '<span class="card-cover-icon">🎬</span>';
+  if(!c||c.type==='none') return '<span class="card-cover-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9.2 5 2.8-5 2.8z" fill="currentColor"/></svg></span>';
   if(c.type==='tmpl'){
     const t2=(typeof COV_TEMPLATES!=='undefined')?COV_TEMPLATES.find(x=>x.id===c.value):null;
-    return t2?('<div class="pm-tmpl-cover">'+t2.preview+'</div>'):'<span class="card-cover-icon">🎬</span>';
+    return t2?('<div class="pm-tmpl-cover">'+t2.preview+'</div>'):'<span class="card-cover-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9.2 5 2.8-5 2.8z" fill="currentColor"/></svg></span>';
   }
   if(c.type==='color')    return `<div style="width:100%;height:100%;background:${c.value}"></div>`;
   if(c.type==='gradient') return `<div style="width:100%;height:100%;background:${c.value}"></div>`;
-  if(c.type==='image')    return `<img src="${c.value}" alt="" loading="lazy">`;
+  if(c.type==='image')    return `<img src="${pmMini(c.value,640)}" alt="" loading="lazy" decoding="async">`;
   return '';
 }
 
@@ -1771,7 +2185,7 @@ function onKanbanDragEnd(evt){
   if(vid&&newSt){
     vid.status=newSt;
     const b=evt.item.querySelector('.badge'), st2=STATUSES.find(s=>s.k===newSt);
-    if(b&&st2){ b.className='badge b-'+newSt; b.textContent=st2.emoji+' '+st2.label; }
+    if(b&&st2){ b.className='badge b-'+newSt; b.textContent=st2.label; }
   }
   const order=Array.from(document.querySelectorAll('.cards-list .video-card')).map(c=>c.dataset.id);
   const reordered=order.map(id=>videos.find(v=>v.id===id)).filter(Boolean);
@@ -1782,7 +2196,11 @@ function onKanbanDragEnd(evt){
 function onGridDragEnd(){
   const grid=document.getElementById('gridEl');if(!grid)return;
   const videos=getPVids(plat);
-  setPVids(plat,Array.from(grid.querySelectorAll('.video-card')).map(c=>c.dataset.id).map(id=>videos.find(v=>v.id===id)).filter(Boolean));
+  /* Solo se reordena lo que está a la vista; lo que no (los ocultos) se conserva al final.
+     Antes se guardaba solo lo del tablero y un video oculto se habría perdido al mover otro. */
+  const ids=Array.from(grid.querySelectorAll('.video-card')).map(c=>c.dataset.id);
+  const vistos=ids.map(id=>videos.find(v=>v.id===id)).filter(Boolean);
+  setPVids(plat,vistos.concat(videos.filter(v=>!ids.includes(v.id))));
 }
 
 /* ════════════════════════════════════
@@ -1793,7 +2211,9 @@ function renderTree(){
   const pt=getPTree(plat);
 
   // Auto-position new videos at current viewport center
-  const newVids=videos.filter(v=>!pt.nodes[v.id]);
+  /* lo quitado del Árbol (pt.fuera) no vuelve a ponerse solo */
+  const fuera=new Set(pt.fuera||[]);
+  const newVids=videos.filter(v=>!pt.nodes[v.id]&&!fuera.has(v.id));
   if(newVids.length){
     const canvasEl=document.getElementById('treeCanvas');
     const cw=canvasEl?.clientWidth||900, ch=canvasEl?.clientHeight||600;
@@ -1811,12 +2231,13 @@ function renderTree(){
   const ids=new Set(videos.map(v=>v.id));
   Object.keys(pt.nodes).forEach(id=>{if(!ids.has(id))delete pt.nodes[id];});
   pt.edges=(pt.edges||[]).filter(e=>ids.has(e.fromId)&&ids.has(e.toId));
+  if(pt.fuera)pt.fuera=pt.fuera.filter(id=>ids.has(id));
   setPTree(plat,pt);
 
   // Clear old cards
   document.querySelectorAll('#treeWorld .tree-card').forEach(el=>el.remove());
 
-  videos.forEach(v=>document.getElementById('treeWorld').appendChild(makeTreeCard(v,pt.nodes[v.id])));
+  videos.filter(v=>pt.nodes[v.id]).forEach(v=>document.getElementById('treeWorld').appendChild(makeTreeCard(v,pt.nodes[v.id])));
 
   liveNodes={...pt.nodes};
   drawEdges();
@@ -1838,14 +2259,15 @@ function makeTreeCard(video,pos){
     <div class="card-body" style="padding:8px 10px 9px">
       <div class="card-title" style="font-size:11px;margin-bottom:5px">${esc(video.title||'Sin título')}</div>
       <div class="card-footer">
-        <span class="badge b-${video.status}" style="font-size:9px">${st.emoji} ${st.label}</span>
+        <span class="badge b-${video.status}" style="font-size:9px">${st.label}</span>
         ${video.ideas?.length?`<span class="card-ideas">💡${video.ideas.length}</span>`:''}
       </div>
-      ${video.date?`<div class="card-date">📅 ${fmtDate(video.date)}</div>`:''}
+      ${video.date?`<div class="card-date">${fmtDate(video.date)}</div>`:''}
     </div>`;
 
   // Card drag
   card.addEventListener('mousedown',e=>{
+    if(e.button===2||e.button===1){ e.preventDefault(); startPan(e); return; }  // el derecho mueve la hoja
     if(e.target.classList.contains('tc-dot')) return;
     e.stopPropagation();e.preventDefault();
     startNodeDrag(e,video.id);
@@ -2073,11 +2495,15 @@ function updateNodeSelectionUI(){
 function deleteSelectedNodes(){
   if(!selNodes.size) return;
   const n=selNodes.size;
+  /* 23 nov 2026, Diego (borró sus portadas por accidente desde aquí): «eliminando en el árbol
+     no quiero que se borren de otros lugares; solo del árbol». Quitar del Árbol NO borra el
+     video: sigue en el tablero y en el calendario. Para volver a ponerlo: clic derecho en su
+     portada › «Volver al Árbol». Ctrl+Z también lo deshace. */
   showConfirm(
-    `¿Eliminar <b>${n}</b> elemento${n>1?'s':''} seleccionado${n>1?'s':''}?<br><span style="font-size:12px;color:var(--muted)">También se eliminan sus flechas conectadas.</span>`,
+    `¿Quitar <b>${n}</b> del Árbol?<br><span style="font-size:12px;color:var(--muted)">Solo se quita${n>1?'n':''} de aquí, con sus flechas: sigue${n>1?'n':''} en el tablero y en el calendario.</span>`,
     ()=>{
-      setPVids(plat, getPVids(plat).filter(v=>!selNodes.has(v.id)));
       const pt=getPTree(plat);
+      pt.fuera=Array.from(new Set((pt.fuera||[]).concat(Array.from(selNodes))));
       selNodes.forEach(id=>delete pt.nodes[id]);
       pt.edges=(pt.edges||[]).filter(e=>!selNodes.has(e.fromId)&&!selNodes.has(e.toId));
       setPTree(plat,pt);
@@ -2086,7 +2512,8 @@ function deleteSelectedNodes(){
       document.getElementById('delEdgeBtn').style.display='none';
       document.getElementById('delSelBtn').style.display='none';
       render();
-    }
+      if(window.__showToast)window.__showToast('Quitado del Árbol: sigue en el tablero. Ctrl+Z lo regresa','ok');
+    },'Quitar del Árbol'
   );
 }
 
@@ -2102,6 +2529,62 @@ function startNodeDrag(e,id){
     dragGroupOrig=null;
   }
   nodeMoved=false;
+}
+
+/* ─── EL IMÁN DE LAS FLECHAS ───
+   Antes había que soltar justo encima del puntito de 15px, y si fallabas la
+   flecha se perdía. Ahora se busca el punto más cercano al ratón dentro de un
+   radio generoso: basta con soltar cerca de la tarjeta. */
+const IMAN_PX = 70;           // radio de enganche, en píxeles de pantalla
+
+function dotMasCerca(e, excluirId, excluirSide){
+  const canvas=document.getElementById('treeCanvas');
+  if(!canvas) return null;
+  const rect=canvas.getBoundingClientRect();
+  // el ratón, en coordenadas del lienzo
+  const mx=(e.clientX-rect.left-treePan.x)/treeZoom;
+  const my=(e.clientY-rect.top -treePan.y)/treeZoom;
+  const radio=IMAN_PX/treeZoom;
+  let mejor=null, mejorD=Infinity;
+  for(const id in liveNodes){
+    const pos=liveNodes[id];
+    if(!pos) continue;
+    for(const side of ['left','right','top','bottom']){
+      if(id===excluirId && side===excluirSide) continue;
+      const p=connPt(pos,side);
+      const d=Math.hypot(p.x-mx,p.y-my);
+      if(d<mejorD){ mejorD=d; mejor={id,side,d}; }
+    }
+  }
+  if(mejor && mejorD<=radio) return mejor;
+  /* Si no hay punto cerca pero el ratón está sobre una tarjeta, se engancha
+     igualmente al lado que le quede más a mano. Soltar encima de la tarjeta
+     es lo que la gente hace por instinto. */
+  for(const id in liveNodes){
+    if(id===excluirId) continue;
+    const pos=liveNodes[id];
+    if(!pos) continue;
+    if(mx>=pos.x && mx<=pos.x+CW && my>=pos.y && my<=pos.y+CH){
+      const cx=pos.x+CW/2, cy=pos.y+CH/2;
+      const dx=(mx-cx)/CW, dy=(my-cy)/CH;
+      const side = Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'bottom':'top');
+      if(id===excluirId && side===excluirSide) continue;
+      return {id,side,d:0};
+    }
+  }
+  return null;
+}
+
+/* Mientras se traza, se enciende el punto al que se va a enganchar. */
+function pintaIman(cerca){
+  document.querySelectorAll('.tc-dot.cerca').forEach(d=>d.classList.remove('cerca'));
+  document.querySelectorAll('.tree-card.cerca').forEach(c=>c.classList.remove('cerca'));
+  if(!cerca) return;
+  const card=document.querySelector(`.tree-card[data-id="${cerca.id}"]`);
+  if(!card) return;
+  card.classList.add('cerca');
+  const dot=card.querySelector(`.tc-dot[data-side="${cerca.side}"]`);
+  if(dot) dot.classList.add('cerca');
 }
 
 /* ─── CANVAS PAN ─── */
@@ -2156,8 +2639,13 @@ function onTreeMousemove(e){
     const f=connPt(fp,drawing.fromSide);
     const fc=ctrlPt(f,drawing.fromSide);
     const rect=document.getElementById('treeCanvas').getBoundingClientRect();
-    const mx=(e.clientX-rect.left-treePan.x)/treeZoom;
-    const my=(e.clientY-rect.top -treePan.y)/treeZoom;
+    let mx=(e.clientX-rect.left-treePan.x)/treeZoom;
+    let my=(e.clientY-rect.top -treePan.y)/treeZoom;
+    /* si hay un punto cerca, la línea se le pega: así se ve a dónde va a
+       enganchar antes de soltar */
+    const cerca=dotMasCerca(e,drawing.fromId,drawing.fromSide);
+    pintaIman(cerca);
+    if(cerca){ const p=connPt(liveNodes[cerca.id],cerca.side); mx=p.x; my=p.y; }
     tempSvgEl.setAttribute('d',`M${f.x},${f.y} C${fc.x},${fc.y} ${mx},${my} ${mx},${my}`);
   }
 }
@@ -2166,23 +2654,26 @@ function onTreeMousemove(e){
 function onTreeMouseup(e){
   if(selBoxActive){ finishSelBox(e); return; }
 
-  // Drag-to-connect: si soltamos sobre un dot ajeno durante un drawing activo
+  // Soltar para conectar: vale el punto exacto o el más cercano al ratón
   if(drawing){
+    pintaIman(null);
     const tgt=e.target;
-    const dot=tgt.classList.contains('tc-dot')?tgt:tgt.closest?.('.tc-dot');
+    let dot=tgt.classList.contains('tc-dot')?tgt:tgt.closest?.('.tc-dot');
+    let toId=null, toSide=null;
     if(dot){
       const card=dot.closest('.tree-card');
-      if(card){
-        const toId=card.dataset.id;
-        const toSide=dot.dataset.side;
-        if(toId!==drawing.fromId||toSide!==drawing.fromSide){
-          handleConnDot(toId,toSide);
-          dragNodeId=null;dragStart=null;dragNodeOrig=null;dragGroupOrig=null;
-          isPanning=false;
-          document.getElementById('treeCanvas').classList.remove('is-panning');
-          return;
-        }
-      }
+      if(card){ toId=card.dataset.id; toSide=dot.dataset.side; }
+    }
+    if(!toId){
+      const cerca=dotMasCerca(e,drawing.fromId,drawing.fromSide);
+      if(cerca){ toId=cerca.id; toSide=cerca.side; }
+    }
+    if(toId && (toId!==drawing.fromId||toSide!==drawing.fromSide)){
+      handleConnDot(toId,toSide);
+      dragNodeId=null;dragStart=null;dragNodeOrig=null;dragGroupOrig=null;
+      isPanning=false;
+      document.getElementById('treeCanvas').classList.remove('is-panning');
+      return;
     }
     // Soltado en espacio vacío: quedamos en modo drawing (usuario puede hacer clic en otro dot)
     dragNodeId=null;dragStart=null;dragNodeOrig=null;dragGroupOrig=null;
@@ -2208,13 +2699,21 @@ function onTreeMouseup(e){
   }
 }
 
-/* ─── CANVAS MOUSEDOWN ─── */
+/* ─── CANVAS MOUSEDOWN ───
+   Arrastrar el fondo mueve la hoja, como en cualquier pizarra. Antes esto
+   abría una caja de selección y no había forma de moverse con el ratón:
+   startPan existía pero no lo llamaba nadie.
+   La selección por caja sigue estando, con Shift. */
 function onTreeCanvasMousedown(e){
   if(e.target.classList.contains('tc-dot')) return;
   if(e.target.classList.contains('tree-card')||e.target.closest?.('.tree-card')) return;
   if(drawing){cancelDrawing();return;}
   if(selEdge){selEdge=null;document.getElementById('delEdgeBtn').style.display='none';drawEdges();}
-  startSelBox(e);
+  /* El DERECHO mueve la hoja; el izquierdo selecciona. El menú contextual
+     del navegador está desactivado sobre el lienzo, así que el derecho queda
+     libre para esto. El botón del medio también sirve, por costumbre. */
+  if(e.button===2 || e.button===1){ e.preventDefault(); startPan(e); return; }
+  if(e.button===0){ startSelBox(e); }
 }
 
 /* ─── WHEEL — TRACKPAD + MOUSE ─── */
@@ -2222,28 +2721,29 @@ function onWheel(e){
   if(view!=='tree') return;
   e.preventDefault();
 
-  if(e.ctrlKey){
-    // Pinch-to-zoom (trackpad) or Ctrl+scroll (mouse)
-    const rect=document.getElementById('treeCanvas').getBoundingClientRect();
-    const mx=e.clientX-rect.left, my=e.clientY-rect.top;
-    // Pinch sends small deltaY values; mouse wheel sends larger ones
-    const factor=e.deltaY>0 ? 0.97 : 1.03;
-    const nz=Math.min(3,Math.max(0.12,treeZoom*factor));
-    treePan.x=mx-(mx-treePan.x)*(nz/treeZoom);
-    treePan.y=my-(my-treePan.y)*(nz/treeZoom);
-    treeZoom=nz;
-  } else {
-    // Two-finger pan (trackpad) — deltaX and deltaY are pixel distances
-    treePan.x-=e.deltaX;
-    treePan.y-=e.deltaY;
-  }
+  /* La rueda SIEMPRE hace zoom, con o sin Ctrl. Antes desplazaba la hoja
+     arriba y abajo, que en un lienzo no sirve de nada y despistaba: para
+     moverse se arrastra. El zoom entra hacia donde apunta el cursor.
+     El pellizco del trackpad llega como rueda con Ctrl y manda pasos más
+     pequeños, así que se usa el propio deltaY para medir el paso. */
+  const rect=document.getElementById('treeCanvas').getBoundingClientRect();
+  const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  const paso=Math.min(0.12, Math.abs(e.deltaY)/400);     // ni brusco ni lento
+  const factor=e.deltaY>0 ? 1-paso : 1+paso;
+  const nz=Math.min(3,Math.max(0.12,treeZoom*factor));
+  treePan.x=mx-(mx-treePan.x)*(nz/treeZoom);
+  treePan.y=my-(my-treePan.y)*(nz/treeZoom);
+  treeZoom=nz;
 
   applyTransform();updateGridBg();
 }
 
+let _guardaSitioTm=null;
 function applyTransform(){
   document.getElementById('treeWorld').style.transform=`translate(${treePan.x}px,${treePan.y}px) scale(${treeZoom})`;
   document.getElementById('zoomLabel').textContent=Math.round(treeZoom*100)+'%';
+  /* se apunta al parar de moverse, no en cada pixel */
+  clearTimeout(_guardaSitioTm); _guardaSitioTm=setTimeout(guardaSitio,350);
 }
 
 function updateGridBg(){
@@ -2271,7 +2771,7 @@ function applyZoomCenter(z){
    MODAL
 ════════════════════════════════════ */
 function openModal(videoId=null,defaultStatus='idea'){
-  editId=videoId;
+  editId=videoId; pmTituloAuto='';
   curIdeas=[];curStructure=[];
   curCover={type:'none',value:null};
 
@@ -2280,6 +2780,9 @@ function openModal(videoId=null,defaultStatus='idea'){
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
   document.querySelector('.tab-btn[data-tab="info"]')?.classList.add('active');
   document.getElementById('tab-info')?.classList.add('active');
+  /* y arriba del todo: nada de abrirse por la mitad */
+  requestAnimationFrame(modalArriba);
+  setTimeout(modalArriba,60);
 
   // Reset cover type (image is default now)
   document.querySelectorAll('.ctype-btn').forEach(b=>b.classList.remove('active'));
@@ -2327,10 +2830,20 @@ function openModal(videoId=null,defaultStatus='idea'){
     renderIdeas();renderStructure();
     refreshGCalBtn();refreshSEO();
   }catch(e){ console.error('openModal:',e); }
-  setTimeout(()=>{const t=document.getElementById('vTitle');if(t)t.focus();},120);
+  /* Al abrir un video no se enfoca nada: la ventana empieza limpia y el
+     cursor lo pone quien escribe. Enfocar el título movía el texto al final
+     y parecía que estabas a punto de borrarlo. */
 }
 
 function closeModal(){document.getElementById('overlay').classList.remove('open');editId=null;}
+
+/* El modal recuerda dónde se quedó el scroll de la vez anterior y se abría a
+   media altura, con la vista previa por el medio. Siempre desde arriba. */
+function modalArriba(){
+  const b=document.querySelector('#overlay .modal-body');
+  if(b) b.scrollTop=0;
+  document.querySelectorAll('#overlay .tab-panel').forEach(p=>{ p.scrollTop=0; });
+}
 function onOverlayClick(e){
   if(e.target!==document.getElementById('overlay'))return;
   const titulo=(document.getElementById('vTitle')||{value:''}).value||'';
@@ -2359,6 +2872,10 @@ function saveVideo(){
     ],
   };
   const videos=getPVids(plat);
+  /* Lo que esta ventana no edita (oculto, cuándo se publicó…) se conserva: antes se perdía al guardar. */
+  const antes=editId?videos.find(v=>v.id===editId):null;
+  if(antes){ Object.keys(antes).forEach(k=>{ if(!(k in video))video[k]=antes[k]; }); }
+  if(video.status==='published'&&(!antes||antes.status!=='published'))video.publicadoEn=Date.now();
   if(editId){const idx=videos.findIndex(v=>v.id===editId);if(idx!==-1)videos[idx]=video;else videos.push(video);}
   else videos.push(video);
   setPVids(plat,videos);
@@ -2439,7 +2956,7 @@ function switchCoverType(type,btn){
 
 function onImageUpload(evt){
   const file=evt.target.files[0];if(!file)return;
-  if(file.size>5*1024*1024){alert('La imagen supera 5 MB');return;}
+  if(file.size>5*1024*1024){window.__showToast&&window.__showToast('La imagen pesa más de 5 MB','err');return;}
   const r=new FileReader();
   r.onload=e=>{curCover={type:'image',value:e.target.result};refreshCoverPreview();};
   r.readAsDataURL(file);
@@ -2715,6 +3232,29 @@ document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     if(document.getElementById('overlay').classList.contains('open'))saveVideo();
   }
+
+  /* ── Enter guarda ──
+     Escribir el título y pulsar Enter tenía que guardar la idea, como en
+     cualquier formulario. Solo desde los campos de una línea: en el cuadro de
+     la descripción Enter sigue siendo un salto de línea, que para eso está
+     —ahí se guarda con Cmd/Ctrl+Enter, que ya funcionaba—. */
+  if(e.key==='Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey){
+    const a=document.activeElement;
+    const tag=a?a.tagName:'';
+    const escribiendoVariasLineas = tag==='TEXTAREA' || (a&&a.isContentEditable);
+
+    // el diálogo de confirmar manda sobre todo lo demás
+    const conf=document.getElementById('confirmOverlay');
+    if(conf&&conf.classList.contains('open')){ e.preventDefault(); _confirmOk(); return; }
+
+    if(escribiendoVariasLineas) return;
+    const ov=document.getElementById('overlay');
+    if(ov&&ov.classList.contains('open')){
+      if(tag==='SELECT') return;              // el desplegable usa Enter para elegir
+      if(a&&a.closest&&a.closest('.ideas-input,.struct-input')) return;  // los suyos ya lo usan
+      e.preventDefault(); saveVideo();
+    }
+  }
 });
 
 /* ════════════════════════════════════
@@ -2723,6 +3263,12 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('mousemove',onTreeMousemove);
 document.addEventListener('mouseup',onTreeMouseup);
 document.getElementById('treeCanvas').addEventListener('mousedown',onTreeCanvasMousedown);
+/* el derecho no abre menú en ningún sitio del lienzo: ahí sirve para mover */
+document.getElementById('treeCanvas').addEventListener('auxclick',e=>{if(e.button===2)e.preventDefault();});
+/* Arrastrar con el izquierdo sacaba el menú del navegador y el fantasma de
+   arrastre nativo. Sobre el lienzo mandamos nosotros. */
+document.getElementById('treeCanvas').addEventListener('dragstart',e=>e.preventDefault());
+document.getElementById('treeCanvas').addEventListener('contextmenu',e=>e.preventDefault());
 document.getElementById('treeCanvas').addEventListener('wheel',onWheel,{passive:false});
 
 /* ════════════════════════════════════
@@ -2737,80 +3283,13 @@ const SPY_KEY='yt_spy_v1';
 function spySavedLoad(){try{return JSON.parse(localStorage.getItem(SPY_KEY))||[];}catch{return[];}}
 function spySavedSave(a){localStorage.setItem(SPY_KEY,JSON.stringify(a));}
 
-function openYtSpy(btn){
-  if(covActive)closeCoverAll();
-  spyActive=true;
-  setActiveNav(btn);
-  document.getElementById('boardWrap').style.display='none';
-  document.getElementById('treeCanvas').style.display='none';
-  document.getElementById('ytSpyPanel').style.display='flex';
-  document.getElementById('platTitle').textContent='Investigar Canales';
-  document.getElementById('platSub').textContent='YouTube Data API · estadísticas en tiempo real';
-  document.querySelector('.view-toggle').style.display='none';
-  document.querySelector('.btn.btn-primary').style.display='none';
-  document.querySelector('.fab').style.display='none';
-  renderSpySaved();
-}
+/* El SPY se quitó de la herramienta. Estas dos quedan vacías a propósito:
+   las llamaba media docena de sitios para cerrarlo antes de abrir lo suyo, y
+   borrarlas sin más dejaba la página con funciones que no existen —que es lo
+   que tumbaba AGENDA y REFERENCIAS—. */
+function openYtSpy(){}
+function closeYtSpy(){ spyActive=false; }
 
-function closeYtSpy(){
-  spyActive=false;
-  document.getElementById('ytSpyPanel').style.display='none';
-  if(view==='tree'){
-    document.getElementById('treeCanvas').style.display='block';
-    setActiveNav('#treeNavBtn');
-  } else {
-    document.getElementById('boardWrap').style.display='';
-    setActiveNav('.nav-btn[data-p="youtube"]');
-  }
-  document.querySelector('.view-toggle').style.display='';
-  document.querySelector('.btn.btn-primary').style.display='';
-  document.querySelector('.fab').style.display='';
-}
-
-function fmtN(n){
-  n=parseInt(n)||0;
-  if(n>=1e9)return(n/1e9).toFixed(1).replace(/\.0$/,'')+'B';
-  if(n>=1e6)return(n/1e6).toFixed(1).replace(/\.0$/,'')+'M';
-  if(n>=1e3)return(n/1e3).toFixed(1).replace(/\.0$/,'')+'K';
-  return n.toString();
-}
-
-function parseDur(iso){
-  if(!iso)return'';
-  const m=iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if(!m)return'';
-  const h=parseInt(m[1])||0,mi=parseInt(m[2])||0,s=parseInt(m[3])||0;
-  if(h>0)return`${h}:${String(mi).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-  return`${mi}:${String(s).padStart(2,'0')}`;
-}
-
-function fmtDateShort(iso){
-  if(!iso)return'';
-  const d=new Date(iso);
-  return d.toLocaleDateString('es-MX',{year:'numeric',month:'short',day:'numeric'});
-}
-
-function spyExtract(q){
-  q=q.trim();
-  if(/^UC[a-zA-Z0-9_-]{22}$/.test(q))return{type:'id',val:q};
-  const m1=q.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]{22})/);
-  if(m1)return{type:'id',val:m1[1]};
-  const m2=q.match(/youtube\.com\/@([^/?&#]+)/);
-  if(m2)return{type:'handle',val:m2[1]};
-  const m3=q.match(/youtube\.com\/(?:c|user)\/([^/?&#]+)/);
-  if(m3)return{type:'search',val:m3[1]};
-  if(q.startsWith('@'))return{type:'handle',val:q.slice(1)};
-  return{type:'search',val:q};
-}
-
-async function spyAPI(url){
-  const r=await fetch(url);
-  const j=await r.json();
-  if(j.error)throw new Error(j.error.message||'Error de API');
-  return j;
-}
-
-let spyMode='canal';
 function spySetMode(m){
   spyMode=m;
   const c=document.getElementById('spyModeCanal'),t2=document.getElementById('spyModeTema');
@@ -3383,7 +3862,7 @@ function openCoverDesigner(btn){
   if(spyActive)closeYtSpy();
   covActive=true; covProjId=null;
   setActiveNav(btn);
-  ['boardWrap','treeCanvas','ytSpyPanel'].forEach(id=>document.getElementById(id).style.display='none');
+  ['boardWrap','treeCanvas'].forEach(id=>{const e=document.getElementById(id); if(e) e.style.display='none';});
   document.getElementById('coverDesigner').style.display='flex';
   document.getElementById('coverCanvas').style.display='none';
   document.getElementById('platTitle').textContent='Constructor de Portadas';
@@ -3474,7 +3953,7 @@ function renderCovProjects(){
   d.projects.forEach(proj=>{
     const c=document.createElement('div'); c.className='cov-proj-card';
     const firstImg=proj.elements?.find(e=>e.type==='image');
-    const prev=firstImg?`<img src="${firstImg.src}">`:'🎨';
+    const prev=firstImg?`<img src="${pmMini(firstImg.src,480)}" loading="lazy" decoding="async">`:'🎨';
     const dt=new Date(proj.createdAt||Date.now()).toLocaleDateString('es-MX',{month:'short',day:'numeric',year:'numeric'});
     c.innerHTML=`
       <div class="cov-proj-preview">${prev}</div>
@@ -3922,7 +4401,7 @@ async function covExportPDF(){
     pdf.save(`${name}.pdf`);
     // Restore
     frameEl.style.display=frameWas; covSelId=prevSel; covUpdSel();
-  }catch(err){alert('Error al exportar: '+err.message);}
+  }catch(err){window.__showToast&&window.__showToast('No se pudo exportar: '+err.message,'err');}
   finally{if(btn){btn.textContent='⬇ Exportar PDF';btn.disabled=false;}}
 }
 
@@ -4091,7 +4570,7 @@ function covUpdateTxtColor(color){
 async function covRemoveBg(){
   const proj=covGetProj(covProjId);
   const el=proj?.elements?.find(e=>e.id===covSelId&&e.type==='image');
-  if(!el){alert('Selecciona una imagen primero.');return;}
+  if(!el){window.__showToast&&window.__showToast('Selecciona una imagen primero','err');return;}
   const btn=document.getElementById('covRmBgBtn');
   if(btn){btn.textContent='⏳ Procesando...';btn.disabled=true;}
   try{
@@ -4112,7 +4591,7 @@ async function covRemoveBg(){
     };
     reader.readAsDataURL(result);
   }catch(err){
-    alert('Error al quitar fondo: '+err.message);
+    window.__showToast&&window.__showToast('No se pudo quitar el fondo: '+err.message,'err');
   }finally{
     if(btn){btn.textContent='✂ Quitar fondo';btn.disabled=false;}
   }
@@ -4164,7 +4643,7 @@ function renderCovRes(){
   }
   grid.innerHTML=resources.map(r=>`
     <div class="cov-res-item" title="${r.name}">
-      <img class="cov-res-thumb" src="${r.src}" draggable="false" data-res-id="${r.id}">
+      <img class="cov-res-thumb" src="${pmMini(r.src,320)}" loading="lazy" decoding="async" draggable="false" data-res-id="${r.id}">
       <button class="cov-res-del" onclick="event.stopPropagation();covResDelete('${r.id}')">✕</button>
     </div>
   `).join('');
@@ -4183,7 +4662,7 @@ function covResThumbMousedown(e){
   if(!res)return;
   // Create ghost image that follows cursor
   const ghost=document.createElement('img');
-  ghost.src=res.src;
+  ghost.src=pmMini(res.src,320);
   ghost.style.cssText='position:fixed;width:120px;height:80px;object-fit:cover;border-radius:6px;opacity:.82;pointer-events:none;z-index:9998;box-shadow:0 4px 20px rgba(0,0,0,.5);border:2px solid var(--accent);';
   ghost._hw=60; ghost._hh=40;
   ghost.style.left=(e.clientX-60)+'px';
@@ -4567,7 +5046,7 @@ function renderCovRes(){
     if(!refs.length){grid.innerHTML='<p style="color:var(--muted);font-size:11px;text-align:center;padding:18px 8px;line-height:1.6">Aquí aparecen las <b>portadas de referencia</b> que cargaste en tu investigación (Fase 1) y la portada de tu video (Fase 2).<br><br>Cárgalas en tus formularios del panel y recarga el planner.</p>';return;}
     grid.innerHTML=refs.map((src,i)=>`
       <div class="cov-res-item" title="Clic: colocar en el lienzo abierto">
-        <img class="cov-res-thumb" src="${src}" draggable="false" onclick="pmPlaceRef(${i})">
+        <img class="cov-res-thumb" src="${pmMini(src,320)}" loading="lazy" decoding="async" draggable="false" onclick="pmPlaceRef(${i})">
         <button class="cov-ref-add" title="Guardar en Mis fotos" onclick="event.stopPropagation();pmRefToRes(${i})">＋</button>
       </div>
     `).join('');
@@ -4581,7 +5060,7 @@ function renderCovRes(){
   }
   grid.innerHTML=resources.map(r=>`
     <div class="cov-res-item" title="${r.name}">
-      <img class="cov-res-thumb" src="${r.src}" draggable="false" data-res-id="${r.id}">
+      <img class="cov-res-thumb" src="${pmMini(r.src,320)}" loading="lazy" decoding="async" draggable="false" data-res-id="${r.id}">
       <button class="cov-res-del" onclick="event.stopPropagation();covResDelete('${r.id}')">✕</button>
     </div>
   `).join('');
@@ -4766,15 +5245,74 @@ const SYNC_KEYS=['content_os_v2','content_tree_v3','content_matrix_v1','yt_spy_v
 window.SYNC_KEYS=SYNC_KEYS;
 let __booted=false, __cloud=null;
 const __pushTimers={};
-const __origSet=localStorage.setItem.bind(localStorage);
-const __origRemove=localStorage.removeItem.bind(localStorage);
+/* Se intercepta en Storage.prototype y no con «localStorage.setItem=…»: Safari
+   no deja reemplazar el método así (guarda una entrada llamada «setItem») y en
+   Safari los cambios nunca se subían. Visto el 10 nov 2026. */
+const __P=Storage.prototype, __protoSet=__P.setItem, __protoRemove=__P.removeItem;
+const __origSet=(k,v)=>__protoSet.call(localStorage,k,v);
+const __origRemove=(k)=>__protoRemove.call(localStorage,k);
 window.__rawSet=(k,v)=>__origSet(k,v);
 window.__rawRemove=(k)=>__origRemove(k);
 const __pendingKeys=new Set();
+/* Secciones con un cambio que la plataforma todavía no confirmó (por subir, subiéndose o
+   que falló). Mientras una esté aquí, nada de fuera la pisa y la pestaña no se recarga. */
+window.__sinSubir=new Set();
+/* ══ DESHACER / REHACER (23 nov 2026) ══
+   Diego: «haz que funcione el Ctrl+Z para recuperar o el Ctrl+Y para rehacer». Cada cambio
+   tuyo a los videos, al Árbol o a la matriz queda apuntado (lo que llega del equipo, no: entra
+   por __rawSet). Los cambios seguidos en menos de 0,8 s cuentan como uno (mover una tarjeta).
+   Al deshacer solo se revierte lo tuyo: si alguien cambió otra cosa mientras, se respeta. */
+const PM_HIST_KEYS=['content_os_v2','content_tree_v3','content_matrix_v1'];
+const pmHist={atras:[],adelante:[],grupo:null,aplicando:false};
+function pmHistApunta(k,antes,despues){
+  if(pmHist.aplicando||!pmHist.listo||antes===despues)return;
+  const ahora=Date.now(), g=pmHist.grupo;
+  if(g&&ahora-g.t<800){ if(!(k in g.antes))g.antes[k]=antes; g.despues[k]=despues; g.t=ahora; return; }
+  pmHist.grupo={t:ahora,antes:{[k]:antes},despues:{[k]:despues}};
+  pmHist.atras.push(pmHist.grupo); if(pmHist.atras.length>80)pmHist.atras.shift();
+  pmHist.adelante=[];
+}
+function pmHistMueve(de,a,quiero,tenia,msg){
+  pmHist.grupo=null;
+  const g=de.pop();
+  if(!g){ window.__showToast&&window.__showToast(quiero==='antes'?'No hay nada que deshacer':'No hay nada que rehacer'); return; }
+  pmHist.aplicando=true;
+  const tocadas=[];
+  try{
+    Object.keys(g[quiero]).forEach(k=>{
+      const objetivo=g[quiero][k], desde=g[tenia][k], actual=localStorage.getItem(k);
+      let nuevo=objetivo;
+      if(actual!==desde&&objetivo!=null&&desde!=null&&actual!=null&&window.__juntaTexto) nuevo=window.__juntaTexto(desde,objetivo,actual);
+      if(nuevo==null){ if(actual===desde)localStorage.removeItem(k); }
+      else if(nuevo!==actual) localStorage.setItem(k,nuevo);
+      tocadas.push(k);
+    });
+  } finally { pmHist.aplicando=false; }
+  a.push(g);
+  try{ window.__repintarTodo ? window.__repintarTodo(tocadas) : render(); }catch(e){ try{render();}catch(_){} }
+  try{ if(window.pmCalRepinta)window.pmCalRepinta(); }catch(e){}
+  window.__showToast&&window.__showToast(msg,'ok');
+}
+function pmDeshacer(){ pmHistMueve(pmHist.atras,pmHist.adelante,'antes','despues','Deshecho · Ctrl+Y para rehacer'); }
+function pmRehacer(){ pmHistMueve(pmHist.adelante,pmHist.atras,'despues','antes','Rehecho'); }
+document.addEventListener('keydown',e=>{
+  if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
+  const k=(e.key||'').toLowerCase(); if(k!=='z'&&k!=='y')return;
+  const a=document.activeElement;
+  if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return;   // en un texto: el del navegador
+  if(covProjId)return;                                                               // el editor de portadas tiene el suyo
+  const lab=document.getElementById('labWrap'); if(lab&&lab.classList.contains('on'))return;   // y el LAB también
+  if(document.getElementById('overlay').classList.contains('open'))return;         // con la ventana del video abierta, nada
+  e.preventDefault();
+  if(k==='y'||e.shiftKey)pmRehacer(); else pmDeshacer();
+});
 // Intercept writes to synced keys → push to cloud (debounced). Other keys behave normally.
-localStorage.setItem=function(k,v){
-  __origSet(k,v);
+__P.setItem=function(k,v){
+  if(this===window.localStorage&&PM_HIST_KEYS.includes(k)&&!pmHist.aplicando&&__booted){ try{ pmHistApunta(k,localStorage.getItem(k),String(v)); }catch(e){} }
+  __protoSet.call(this,k,v);
+  if(this!==window.localStorage) return;
   if(__cloud&&SYNC_KEYS.includes(k)){
+    window.__sinSubir.add(k);
     __pendingKeys.add(k);
     clearTimeout(__pushTimers[k]);
     __pushTimers[k]=setTimeout(()=>{ __pendingKeys.delete(k); __cloud.pushKey(k,v); },700);
@@ -4782,14 +5320,16 @@ localStorage.setItem=function(k,v){
 };
 // Guardado inmediato de cualquier cambio pendiente (al ocultar/cerrar la pestaña o al salir).
 window.__flushPending=async()=>{
-  if(!__cloud) return;
+  if(!__cloud) return true;
   const ps=[];
-  __pendingKeys.forEach(k=>{
+  /* Lo pendiente y también lo que falló antes: todo se vuelve a intentar. */
+  new Set([...__pendingKeys, ...window.__sinSubir]).forEach(k=>{
     clearTimeout(__pushTimers[k]);
     ps.push(__cloud.pushKey(k, localStorage.getItem(k)));
   });
   __pendingKeys.clear();
   try{ await Promise.all(ps); }catch(e){ console.error(e); }
+  return window.__sinSubir.size===0;
 };
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') window.__flushPending(); });
 window.addEventListener('pagehide',()=>{ window.__flushPending(); });
@@ -4801,20 +5341,46 @@ window.__showToast=(msg,type)=>{
   clearTimeout(t.__tm);t.__tm=setTimeout(()=>{t.classList.remove('show');},2600);
 };
 // Lo llama el módulo de sincronización cuando localStorage ya quedó sembrado desde la nube.
+/* Red de seguridad: si en 6 segundos nadie arrancó la app, algo pasa con la
+   sesión y entonces sí se enseña la portada con el acceso. */
+setTimeout(function(){
+  if(window.__booted) return;
+  const g=document.getElementById('loginGate');
+  if(g && !g.classList.contains('hidden')) g.classList.add('hace-falta');
+}, 6000);
+
 function __bootApp(user){
   const gate=document.getElementById('loginGate');if(gate)gate.classList.add('hidden');
-  if(user){
-    const p=document.getElementById('sidebarProfile');if(p)p.style.display='flex';
-    const av=document.getElementById('sbAvatar');
-    if(av){
-      if(user.photoURL){av.src=user.photoURL;av.style.display='';}
-      else{av.style.display='none';}
-      av.alt=user.displayName||user.email||'';av.title=user.displayName||user.email||'';
-    }
-  }
-  if(!__booted){buildPalette();__booted=true;}
-  plat='youtube';view='board';
+  document.documentElement.classList.add('pm-listo');
+  /* La foto del sidebar se fue con el bloque repetido: la que vale es la de
+     la barra de arriba del Panel. */
+  if(!__booted){buildPalette();__booted=true;
+    /* lo que se acomoda solo al abrir no cuenta para Ctrl+Z */
+    setTimeout(()=>{ pmHist.atras=[]; pmHist.adelante=[]; pmHist.grupo=null; pmHist.listo=true; },1500); }
+
+  /* Se vuelve a donde estabas: misma herramienta, misma plataforma y el
+     lienzo en el mismo sitio. Si no hay nada guardado, al tablero de siempre. */
+  const s=leeSitio();
+  plat = (s&&s.plat) || 'youtube';
+  view = (s&&s.view==='tree') ? 'tree' : 'grid';
+  if(s&&s.pan){ treePan={x:s.pan.x,y:s.pan.y}; }
+  if(s&&s.zoom){ treeZoom=s.zoom; }
   render();
+
+  if(view==='tree'){
+    const bw=document.getElementById('boardWrap'); if(bw) bw.style.display='none';
+    const tc=document.getElementById('treeCanvas'); if(tc) tc.style.display='block';
+    const tb=document.getElementById('treeNavBtn'); if(tb) tb.classList.add('active');
+    renderTree();
+  } else if(s&&s.view==='lab'){
+    /* lab.js se carga al final del documento: si la sesión se resuelve antes
+       que él, abrirLab todavía no existe y el laboratorio no se abría. Se le
+       espera un momento en vez de dejarlo en el tablero. */
+    (function vuelveAlLab(intentos){
+      if(typeof abrirLab==='function'){ abrirLab(document.getElementById('labNavBtn')); return; }
+      if(intentos>0) setTimeout(function(){ vuelveAlLab(intentos-1); },60);
+    })(25);
+  }
 }
 /* ══ Extras del Máster: portada por link (proxy ytThumb del panel) + referencias ══ */
 async function pmYtThumb(url){
@@ -4822,6 +5388,7 @@ async function pmYtThumb(url){
   const r=await fetch('/api/planner',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'ytThumb',url:url})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||j.ok===false) throw new Error(j.error||'No se pudo obtener la portada.');
+  window.__pmYtTitulo=j.titulo||'';
   return j.dataUrl;
 }
 function pmPlaceRef(i){
@@ -4858,8 +5425,10 @@ async function pmModalYtFetch(){
   const url=(inp&&inp.value||'').trim(); if(!url)return;
   btn.disabled=true; const prev=btn.textContent; btn.textContent='Obteniendo…';
   try{
+    window.__pmYtTitulo='';
     const d=await pmYtThumb(url);
     onUrlInput(d);
+    pmPonTitulo(window.__pmYtTitulo);
     btn.textContent='✓ Portada lista';
     setTimeout(()=>{ btn.textContent=prev; },1800);
   }catch(e){
@@ -4868,6 +5437,44 @@ async function pmModalYtFetch(){
   }
   finally{ btn.disabled=false; }
 }
+/* ══ El título del video original, al pegar su link (26 nov 2026) ══
+   Diego: «cuando pegue un link de un video captura inmediatamente el título que tiene el
+   video original, para solamente yo cambiarlo». Pegar el link ya basta (no hace falta el
+   botón): sale la portada y el título queda en «Título del video», listo para editarlo.
+   Nunca pisa un título que tú escribiste: solo llena si está vacío o si sigue siendo el
+   que puso el link anterior. También vale pegar el link directo en el título. */
+let pmTituloAuto='';
+const pmEsLinkYt=s=>/^\S*(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)[\w-]{6,20}\S*$/i.test(String(s||'').trim());
+function pmPonTitulo(t){
+  t=String(t||'').trim(); if(!t) return;
+  const el=document.getElementById('vTitle'); if(!el) return;
+  const actual=el.value.trim();
+  if(actual && actual!==pmTituloAuto) return;
+  el.value=t; pmTituloAuto=t;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  try{ el.focus({preventScroll:true}); el.setSelectionRange(t.length,t.length); }catch(e){}
+  el.classList.remove('pm-auto'); void el.offsetWidth; el.classList.add('pm-auto');
+}
+(function(){
+  const inp=document.getElementById('imgUrl'), tit=document.getElementById('vTitle');
+  if(inp){
+    /* el link pegado reemplaza al que hubiera: si no, se juntaban los dos */
+    inp.addEventListener('paste',e=>{
+      const txt=((e.clipboardData&&e.clipboardData.getData('text'))||'').trim();
+      if(pmEsLinkYt(txt)){ e.preventDefault(); inp.value=txt; pmModalYtFetch(); return; }
+      setTimeout(()=>{ if(pmEsLinkYt(inp.value)) pmModalYtFetch(); },0);
+    });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); pmModalYtFetch(); } });
+  }
+  if(tit) tit.addEventListener('paste',e=>{
+    const txt=((e.clipboardData&&e.clipboardData.getData('text'))||'').trim();
+    if(!pmEsLinkYt(txt)) return;
+    e.preventDefault();
+    if(tit.selectionStart===0&&tit.selectionEnd===tit.value.length) tit.value='';
+    if(inp) inp.value=txt;
+    pmModalYtFetch();
+  });
+})();
 /* ── SPY: explorar un nicho — búsqueda CURADA por nicho (consultas afinadas,
    filtros anti-niños/anti-música, sin Shorts, variedad de canales) ── */
 /* OJO: parseDur() del original devuelve TEXTO ("12:30"); aquí se necesitan segundos */
@@ -4960,7 +5567,7 @@ function pmToggleRefPop(force){
   const bank=loadThumbBank(); const refs=window.__pmRefs||[];
   let h='';
   if(bank.length) h+='<div class="pmrp-sec">💾 Guardadas del SPY</div><div class="pmrp-grid">'+bank.map((t2,i)=>`<img src="${esc(t2.thumb)}" title="${esc(t2.title)}" loading="lazy" onclick="pmPickRefBank(${i})">`).join('')+'</div>';
-  if(refs.length) h+='<div class="pmrp-sec">📋 De mi panel (F1/F2)</div><div class="pmrp-grid">'+refs.map((s,i)=>`<img src="${s}" onclick="pmPickRefIdx(${i})">`).join('')+'</div>';
+  if(refs.length) h+='<div class="pmrp-sec">📋 De mi panel (F1/F2)</div><div class="pmrp-grid">'+refs.map((s,i)=>`<img src="${pmMini(s,320)}" loading="lazy" decoding="async" onclick="pmPickRefIdx(${i})">`).join('')+'</div>';
   if(!h) h='<div class="pmrp-empty">Aún no tienes referencias guardadas.<br><br>Ve a <b>SPY</b>, explora un nicho y guarda portadas con 💾 — o carga tus portadas de referencia en tu formulario de Fase 1.</div>';
   document.getElementById('pmRefPopBody').innerHTML=h;
 }
@@ -4989,7 +5596,7 @@ function pmRenderCovRefsHome(){
   }
   if(refs.length){
     h+='<div class="pm-refs-hd">📋 Referencias de mi panel (F1/F2)</div><div class="pm-refs-grid">'+
-      refs.map((s,i)=>`<div class="pm-ref-card"><img src="${s}" onclick="pmCovRefView('panel',${i})"><button class="cov-ref-add" title="Copiar a Mis fotos" onclick="event.stopPropagation();pmRefToRes(${i})">＋</button></div>`).join('')+'</div>';
+      refs.map((s,i)=>`<div class="pm-ref-card"><img src="${pmMini(s,480)}" loading="lazy" decoding="async" onclick="pmCovRefView('panel',${i})"><button class="cov-ref-add" title="Copiar a Mis fotos" onclick="event.stopPropagation();pmRefToRes(${i})">＋</button></div>`).join('')+'</div>';
   }
   if(!h) h='<div class="pm-refs-hd">💾 Tus referencias</div><div class="pm-refs-empty">Aún no tienes portadas de referencia. Ve a <b>SPY</b>, explora un nicho y guarda portadas con 💾 — o carga tus referencias en tu formulario de Fase 1. Aquí las verás todas juntas.</div>';
   box.innerHTML=h;
@@ -5019,7 +5626,7 @@ function pmPaintUploadZone(){
   const c=(typeof curCover==='object'&&curCover)?curCover:{type:'none'};
   const con=c.type==='image'||c.type==='gradient'||c.type==='color'||c.type==='tmpl';
   uz.classList.toggle('has-img',con);
-  uz.style.backgroundImage=c.type==='image'?`url("${c.value}")`:(c.type==='gradient'?c.value:'');
+  uz.style.backgroundImage=c.type==='image'?`url("${pmMini(c.value,960)}")`:(c.type==='gradient'?c.value:'');
   uz.style.backgroundColor=c.type==='color'?c.value:'';
   let ov=uz.querySelector('.uz-tmpl');
   const tmpl=c.type==='tmpl'?COV_TEMPLATES.find(t2=>t2.id===c.value):null;
@@ -5068,52 +5675,105 @@ selectModalCoverTemplate=function(id){
   document.querySelectorAll('.modal-tmpl-item').forEach(x=>x.classList.toggle('sel',x.dataset.tmpl===id));
 };
 /* ── CALENDARIO: los videos del tablero por fecha de publicación ── */
-let pmCalMes=null;
+let pmCalMes=null, pmCalHoyVisto='', pmCalArrastra=null, pmCalPendiente=false;
+const pmCalMesActual=()=>{ const h=new Date(); return new Date(h.getFullYear(),h.getMonth(),1); };
+const pmCalAbierto=()=>{ const cp=document.getElementById('pmCalPanel'); return !!cp&&cp.style.display==='flex'; };
+/* «jue 26 nov» en la tarjeta; «jueves 26 de noviembre» en el aviso */
+function pmCalFecha(f,largo){
+  try{ const p=f.split('-').map(Number);
+    return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('es-MX',largo?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'numeric',month:'short'})
+      .replace(/\./g,'').replace(',','').replace(largo?/^$/:/ de /g,' '); }
+  catch(e){ return fmtDate(f); }
+}
 function pmOpenCal(btn){
   if(spyActive)closeYtSpy();
   if(covActive)closeCoverAll();
   setActiveNav(btn);
   document.getElementById('boardWrap').style.display='none';
   document.getElementById('treeCanvas').style.display='none';
-  document.getElementById('ytSpyPanel').style.display='none';
   document.getElementById('platTitle').textContent='Calendario';
   document.getElementById('platSub').textContent='Tus videos por fecha de publicación';
   document.querySelector('.view-toggle').style.display='none';
   document.querySelector('.btn.btn-primary').style.display='';
   document.getElementById('pmCalPanel').style.display='flex';
+  /* Siempre abre en el mes en curso (23 nov 2026: «el calendario debe estar en tiempo real») */
+  pmCalMes=pmCalMesActual();
   pmRenderCal();
 }
 function pmCalNav(d){ pmCalMes=new Date(pmCalMes.getFullYear(),pmCalMes.getMonth()+d,1); pmRenderCal(); }
-function pmCalHoy(){ const h=new Date(); pmCalMes=new Date(h.getFullYear(),h.getMonth(),1); pmRenderCal(); }
+function pmCalHoy(){ pmCalMes=pmCalMesActual(); pmRenderCal(); }
 const pmDLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function pmCalItem(v){
   const st=STATUSES.find(s=>s.k===v.status)||STATUSES[0];
-  return `<div class="pm-cal-item" draggable="true" ondragstart="pmCalDragStart(event,'${v.id}')" onclick="openModal('${v.id}')">
-    <div class="pm-cal-item-t">${st.emoji} ${esc(v.title||'Sin título')}</div>
-    <div class="pm-cal-item-d">${v.date?('📅 '+fmtDate(v.date)):'Aún sin fecha · arrástralo a un día'} · ${st.label}</div>
+  return `<div class="pm-cal-item" data-id="${v.id}" draggable="true" title="${esc(v.title||'Sin título')}" ondragstart="pmCalDragStart(event,'${v.id}')" ondragend="pmCalDragEnd()" onclick="openModal('${v.id}')">
+    <div class="pm-cal-item-cov">${coverInner(v.cover)}</div>
+    <div class="pm-cal-item-t">${esc(v.title||'Sin título')}</div>
+    <div class="pm-cal-item-d"><span class="badge b-${v.status}">${st.label}</span>${v.date?' · '+pmCalFecha(v.date):''}</div>
   </div>`;
 }
-/* Arrastrar un video (de la barra lateral o de otro día) y soltarlo en un día */
+/* Arrastrar un video (de la barra lateral o de otro día) y soltarlo en un día.
+   Lo que se lleva el cursor es la portada; mientras tanto los días se marcan. */
 function pmCalDragStart(e,id){
   e.dataTransfer.setData('text/plain',id);
   e.dataTransfer.effectAllowed='move';
+  pmCalArrastra=id;
+  const el=e.currentTarget, cov=el&&el.querySelector&&el.querySelector('.pm-cal-item-cov');
+  try{ if(cov&&e.dataTransfer.setDragImage)e.dataTransfer.setDragImage(cov,Math.round(cov.offsetWidth/2),Math.round(cov.offsetHeight/2)); }catch(_){}
+  const v=getPVids(plat).find(x=>x.id===id);
+  setTimeout(()=>{
+    if(el&&el.classList)el.classList.add('levantado');
+    const cp=document.getElementById('pmCalPanel');
+    if(cp){ cp.classList.add('arrastrando'); cp.classList.toggle('con-fecha',!!(v&&v.date)); }
+  },0);
 }
+function pmCalDragEnd(){
+  pmCalArrastra=null;
+  const cp=document.getElementById('pmCalPanel'); if(cp)cp.classList.remove('arrastrando','con-fecha');
+  document.querySelectorAll('#pmCalPanel .levantado,#pmCalPanel .dragover').forEach(x=>x.classList.remove('levantado','dragover'));
+  if(pmCalPendiente){ pmCalPendiente=false; pmRenderCal(); }
+}
+/* «Sin fecha todavía» también recibe: soltar ahí le quita el día al video */
+function pmCalSobreZona(e){ e.preventDefault(); e.currentTarget.classList.add('dragover'); }
+function pmCalSaleZona(e){ const z=e.currentTarget; if(!z.contains(e.relatedTarget))z.classList.remove('dragover'); }
 function pmCalDrop(e,f){
   e.preventDefault();e.stopPropagation();
   const cel=e.currentTarget; if(cel)cel.classList.remove('dragover');
-  const id=e.dataTransfer.getData('text/plain'); if(!id)return;
+  const id=e.dataTransfer.getData('text/plain')||pmCalArrastra;
+  pmCalArrastra=null; pmCalPendiente=false;
+  const cp=document.getElementById('pmCalPanel'); if(cp)cp.classList.remove('arrastrando','con-fecha');
+  if(!id)return;
   const vids=getPVids(plat);
-  const v=vids.find(x=>x.id===id); if(!v)return;
-  v.date=f;
+  const v=vids.find(x=>x.id===id); if(!v)return pmRenderCal();
+  if((v.date||'')===(f||''))return pmRenderCal();
+  v.date=f||'';
   setPVids(plat,vids);
   pmRenderCal();
-  if(window.__showToast)window.__showToast('📅 Programado para el '+fmtDate(f),'ok');
+  if(window.__showToast)window.__showToast(f?('Programado para el '+pmCalFecha(f,true)):'Listo: ya no tiene fecha','ok');
 }
+/* Repintar sin romper un arrastre a medias: si llega un cambio del equipo mientras
+   arrastras, se pinta al soltar. */
+window.pmCalRepinta=function(){
+  if(!pmCalAbierto())return;
+  if(pmCalArrastra){ pmCalPendiente=true; return; }
+  pmRenderCal();
+};
+/* El calendario sigue al reloj: a medianoche el «hoy» se mueve y, si estabas en el
+   mes que se acaba, pasa solo al nuevo. Solo mira la hora de la compu (no pregunta a la base). */
+function pmCalReloj(){
+  if(!pmCalAbierto())return;
+  const h=new Date(), hoy=pmDLocal(h);
+  if(hoy===pmCalHoyVisto)return;
+  if(pmCalHoyVisto&&pmCalMes&&pmCalHoyVisto.slice(0,7)===pmDLocal(pmCalMes).slice(0,7)) pmCalMes=pmCalMesActual();
+  window.pmCalRepinta();
+}
+setInterval(pmCalReloj,20000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden)pmCalReloj(); });
 function pmRenderCal(){
-  if(!pmCalMes){ const h=new Date(); pmCalMes=new Date(h.getFullYear(),h.getMonth(),1); }
+  if(!pmCalMes)pmCalMes=pmCalMesActual();
+  pmCalHoyVisto=pmDLocal(new Date());
   const vids=getPVids(plat);
   const y=pmCalMes.getFullYear(), m=pmCalMes.getMonth();
-  document.getElementById('pmCalTitle').textContent=pmCalMes.toLocaleDateString('es-MX',{month:'long',year:'numeric'});
+  (function(){ const s=pmCalMes.toLocaleDateString('es-MX',{month:'long',year:'numeric'}); document.getElementById('pmCalTitle').textContent=s.charAt(0).toUpperCase()+s.slice(1); })();
   const start=(new Date(y,m,1).getDay()+6)%7, dias=new Date(y,m+1,0).getDate();
   const hoy=pmDLocal(new Date());
   const porDia={};
@@ -5125,22 +5785,24 @@ function pmRenderCal(){
     const pills=(porDia[f]||[]).map(v=>{
       const st=STATUSES.find(s=>s.k===v.status)||STATUSES[0];
       const hayCov=v.cover&&v.cover.type&&v.cover.type!=='none';
-      if(hayCov)return `<div class="pm-cal-pill-cov" draggable="true" ondragstart="pmCalDragStart(event,'${v.id}')" title="${esc(v.title||'')}" onclick="event.stopPropagation();openModal('${v.id}')">${coverInner(v.cover)}<span class="pm-cal-pcov-st badge b-${v.status}">${st.emoji}</span></div>`;
-      return `<div class="pm-cal-pill badge b-${v.status}" draggable="true" ondragstart="pmCalDragStart(event,'${v.id}')" title="${esc(v.title||'')}" onclick="event.stopPropagation();openModal('${v.id}')">${st.emoji} ${esc(v.title||'Sin título')}</div>`;
+      if(hayCov)return `<div class="pm-cal-pill-cov" data-id="${v.id}" draggable="true" ondragstart="pmCalDragStart(event,'${v.id}')" ondragend="pmCalDragEnd()" title="${esc((v.title||'')+' · '+st.label)}" onclick="event.stopPropagation();openModal('${v.id}')">${coverInner(v.cover)}</div>`;
+      return `<div class="pm-cal-pill badge b-${v.status}" data-id="${v.id}" draggable="true" ondragstart="pmCalDragStart(event,'${v.id}')" ondragend="pmCalDragEnd()" title="${esc((v.title||'')+' · '+st.label)}" onclick="event.stopPropagation();openModal('${v.id}')">${esc(v.title||'Sin título')}</div>`;
     }).join('');
-    cells+=`<div class="pm-cal-cell ${f===hoy?'today':''}" onclick="pmCalNew('${f}')" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="pmCalDrop(event,'${f}')"><div class="pm-cal-d">${d}</div>${pills}</div>`;
+    cells+=`<div class="pm-cal-cell ${f===hoy?'today':''}" onclick="pmCalNew('${f}')" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="pmCalDrop(event,'${f}')"><div class="pm-cal-d">${f===hoy?'<b>'+d+'</b><span class="pm-cal-hoy">Hoy</span>':d}</div>${pills}</div>`;
   }
   document.getElementById('pmCalGrid').innerHTML=cells;
+  { const hd=new Date(), esMes=hd.getFullYear()===y&&hd.getMonth()===m, col=(hd.getDay()+6)%7;
+    document.querySelectorAll('.pm-cal-names>div').forEach((x,i)=>x.classList.toggle('hoy',esMes&&i===col)); }
   /* lado derecho: próximos (asc), luego fechas pasadas, y al final los sin fecha */
   const conFecha=vids.filter(v=>v.date);
   const prox=conFecha.filter(v=>v.date>=hoy).sort((a,b)=>a.date<b.date?-1:1);
   const pasados=conFecha.filter(v=>v.date<hoy).sort((a,b)=>a.date>b.date?-1:1);
-  const sinFecha=vids.filter(v=>!v.date&&v.status!=='published');
+  const sinFecha=vids.filter(v=>!v.date&&v.status!=='published'&&!v.oculto);
   document.getElementById('pmCalUpcoming').innerHTML=
-    (prox.map(pmCalItem).join('')||'<div class="pm-cal-empty">Nada programado aún — toca un día del calendario para planear tu próximo video.</div>')
-    +(pasados.length?'<div class="pm-cal-side-sub">Fechas pasadas</div>'+pasados.map(pmCalItem).join(''):'');
+    '<div class="pm-cal-lista">'+(prox.map(pmCalItem).join('')||'<div class="pm-cal-empty">Nada programado todavía: arrastra una portada a un día.</div>')+'</div>'
+    +(pasados.length?'<div class="pm-cal-side-sub">Fechas pasadas</div><div class="pm-cal-lista">'+pasados.map(pmCalItem).join('')+'</div>':'');
   document.getElementById('pmCalNoDate').innerHTML=
-    sinFecha.map(pmCalItem).join('')||'<div class="pm-cal-empty">Todos tus videos tienen fecha. 💪</div>';
+    sinFecha.map(pmCalItem).join('')||'<div class="pm-cal-empty">Todos tus videos ya tienen fecha.</div>';
 }
 function pmCalNew(f){
   openModal(null,'scheduled');
@@ -5157,7 +5819,6 @@ function pmOpenRefs(btn){
   setActiveNav(btn);
   document.getElementById('boardWrap').style.display='none';
   document.getElementById('treeCanvas').style.display='none';
-  document.getElementById('ytSpyPanel').style.display='none';
   document.getElementById('platTitle').textContent='Referencias';
   document.getElementById('platSub').textContent='Todas tus portadas de referencia en un solo lugar';
   document.querySelector('.view-toggle').style.display='none';
@@ -5174,9 +5835,10 @@ function pmRefsFuentes(){
   var secs=[
     {t:'Mis fotos', d:'las que tú subiste o trajiste de YouTube', k:'res',
      items:mias.map(function(r,i){return {src:r.src,cap:r.name||'',i:i};})},
-    {t:'Banco del SPY', d:'portadas que guardaste espiando canales', k:'bank',
-     items:bank.map(function(b,i){return {src:b.thumb,cap:b.title||'',i:i};})}
   ];
+  /* El SPY ya no existe (11 oct): sus portadas guardadas solo salen si las hay, y sin su nombre. */
+  if(bank.length) secs.push({t:'Portadas guardadas', d:'las que guardaste antes', k:'bank',
+     items:bank.map(function(b,i){return {src:b.thumb,cap:b.title||'',i:i};})});
   Object.keys(porOrg).forEach(function(o){ secs.push({t:o, d:'viene de tu formulario', k:'form', items:porOrg[o]}); });
   return secs;
 }
@@ -5186,10 +5848,10 @@ function pmRefsPaint(){
   body.innerHTML=secs.map(function(s){
     n+=s.items.length;
     var grid=s.items.length? '<div class="pmr-grid">'+s.items.map(function(it,k){
-        var tools='<button title="Ver grande" onclick="event.stopPropagation();pmRefsBig('+"'"+s.k+"'"+','+k+')">⤢</button>';
-        if(s.k!=='res')tools+='<button title="Guardar en Mis fotos" onclick="event.stopPropagation();pmRefsToRes('+"'"+s.k+"'"+','+k+')">＋</button>';
-        if(s.k==='res')tools+='<button title="Quitar" onclick="event.stopPropagation();pmRefsDel('+it.i+')">✕</button>';
-        if(s.k==='bank')tools+='<button title="Quitar del banco" onclick="event.stopPropagation();pmRefsDelBank('+it.i+')">✕</button>';
+        var tools='<button title="Ver grande" onclick="event.stopPropagation();pmRefsBig('+"'"+s.k+"'"+','+k+')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>';
+        if(s.k!=='res')tools+='<button title="Guardar en Mis fotos" onclick="event.stopPropagation();pmRefsToRes('+"'"+s.k+"'"+','+k+')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
+        if(s.k==='res')tools+='<button title="Quitar" onclick="event.stopPropagation();pmRefsDel('+it.i+')"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+        if(s.k==='bank')tools+='<button title="Quitar del banco" onclick="event.stopPropagation();pmRefsDelBank('+it.i+')"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
         return '<div class="pmr-i" onclick="pmRefsBig('+"'"+s.k+"'"+','+k+')"><img src="'+it.src+'" loading="lazy">'
              + '<div class="tools">'+tools+'</div>'
              + (it.cap?'<div class="cap">'+String(it.cap).replace(/</g,'&lt;')+'</div>':'')+'</div>';
@@ -5244,27 +5906,274 @@ async function pmRefsYt(){
 }
 function pmToastRef(m){
   var t=document.getElementById('cloudToast');
-  if(!t){ alert(m); return; }
+  if(!t){ return; }
   t.textContent=m; t.style.display='block'; t.style.opacity='1';
   clearTimeout(window.__pmrT); window.__pmrT=setTimeout(function(){ t.style.opacity='0'; setTimeout(function(){t.style.display='none';},300); },2200);
 }
+/* ══ CLIC DERECHO EN LAS PORTADAS (23 nov 2026) ══
+   Diego: «si le doy clic derecho, déjame ver opciones como ocultar, eliminar, cambiar el
+   estado… con funciones que ya están dentro de la herramienta». Menú propio, con los colores
+   del Club (nada del sistema). Vale en el tablero y en el calendario. El Árbol no: ahí el clic
+   derecho arrastra la hoja. */
+window.pmVerOcultos=false;   /* en window: el tablero se pinta desde otro bloque */
+const PMM_IC=(()=>{ const s=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+  return {
+    abrir:s('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+    cal:s('<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>'),
+    quitar:s('<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M9.5 13.5l5 5M14.5 13.5l-5 5"/>'),
+    dup:s('<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>'),
+    copiar:s('<path d="M4 7V5h16v2M9 20h6M12 5v15"/>'),
+    ocultar:s('<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+    mostrar:s('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    arbol:s('<path d="M22 11V3h-7v3H9V3H2v8h7V8h2v10h4v3h7v-8h-7v3h-2V8h2v3z" fill="currentColor" stroke="none"/>'),
+    borrar:s('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/>'),
+  }; })();
+function pmMenuCierra(){ const m=document.getElementById('pmMenu'); if(m&&m.classList.contains('on')){ m.classList.remove('on'); m.innerHTML=''; } }
+function pmMenuAbre(id,x,y){
+  const v=getPVids(plat).find(z=>z.id===id); if(!v)return;
+  let m=document.getElementById('pmMenu');
+  if(!m){
+    m=document.createElement('div'); m.id='pmMenu'; m.setAttribute('role','menu'); document.body.appendChild(m);
+    m.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b)return; e.stopPropagation(); pmMenuHaz(b.dataset.a,m.dataset.id,b.dataset.v); });
+    m.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  const it=(a,txt,pista,rojo)=>`<button class="pmm-i${rojo?' rojo':''}" role="menuitem" data-a="${a}">${PMM_IC[a]}<span>${txt}</span>${pista?'<i>'+pista+'</i>':''}</button>`;
+  m.dataset.id=id;
+  m.innerHTML=`<div class="pmm-t">${esc(v.title||'Sin título')}</div>`
+    +it('abrir','Abrir y editar')
+    +'<div class="pmm-sep"></div><div class="pmm-h">Estado</div><div class="pmm-st">'
+    +STATUSES.map(s=>`<button class="badge b-${s.k}${s.k===v.status?' on':''}" role="menuitemradio" aria-checked="${s.k===v.status}" data-a="estado" data-v="${s.k}">${s.label}</button>`).join('')
+    +'</div><div class="pmm-sep"></div>'
+    +(v.date?it('cal','Ver en el calendario',pmCalFecha(v.date))+it('quitar','Quitar la fecha'):it('cal','Programar en el calendario'))
+    +'<div class="pmm-sep"></div>'
+    +it('dup','Duplicar')+it('copiar','Copiar el título')
+    +(v.oculto?it('mostrar','Volver a mostrar'):it('ocultar','Ocultar del tablero'))
+    +(((getPTree(plat).fuera)||[]).includes(id)?it('arbol','Volver al Árbol'):'')
+    +'<div class="pmm-sep"></div>'+it('borrar','Eliminar','',true);
+  /* donde está el cursor, sin salirse de la pantalla */
+  m.style.left='0px'; m.style.top='0px'; m.classList.add('on');
+  const w=m.offsetWidth, h=m.offsetHeight, W=innerWidth, H=innerHeight;
+  const izq=x+w>W-8, arr=y+h>H-8;
+  m.style.left=Math.max(8,izq?x-w:x)+'px';
+  m.style.top=Math.max(8,arr?Math.min(y-h,H-h-8):y)+'px';
+  m.style.transformOrigin=(izq?'right':'left')+' '+(arr?'bottom':'top');
+  const b=m.querySelector('.pmm-i'); if(b)b.focus({preventScroll:true});
+}
+function pmTrasCambio(){ try{ render(); }catch(e){} if(window.pmCalRepinta)window.pmCalRepinta(); }
+function pmMenuHaz(a,id,val){
+  pmMenuCierra();
+  const vids=getPVids(plat), v=vids.find(z=>z.id===id); if(!v)return;
+  const guarda=msg=>{ setPVids(plat,vids); pmTrasCambio(); if(msg&&window.__showToast)window.__showToast(msg,'ok'); };
+  if(a==='abrir')return openModal(id);
+  if(a==='estado'){ if(v.status===val)return; v.status=val; if(val==='published')v.publicadoEn=Date.now(); return guarda('Ahora está en «'+((STATUSES.find(s=>s.k===val)||{}).label||val)+'»'); }
+  if(a==='cal'){
+    pmOpenCal(document.getElementById('calNavBtn'));
+    if(v.date){ const p=v.date.split('-').map(Number); pmCalMes=new Date(p[0],p[1]-1,1); pmRenderCal();
+      const e=document.querySelector('#pmCalGrid [data-id="'+id+'"]');
+      if(e){ e.classList.add('pm-cal-foco'); e.scrollIntoView({block:'nearest'}); setTimeout(()=>e.classList.remove('pm-cal-foco'),2200); } }
+    else if(window.__showToast) window.__showToast('Arrastra su portada a un día','ok');
+    return;
+  }
+  if(a==='quitar'){ v.date=''; return guarda('Listo: ya no tiene fecha'); }
+  if(a==='dup'){
+    const c=JSON.parse(JSON.stringify(v)); c.id=uid(); c.title=(v.title||'Sin título')+' (copia)'; c.date=''; c.oculto=false;
+    vids.splice(vids.indexOf(v)+1,0,c); return guarda('Duplicado: la copia está junto al original');
+  }
+  if(a==='copiar'){
+    const txt=v.title||'';
+    const ok=()=>window.__showToast&&window.__showToast('Título copiado','ok');
+    const aMano=()=>{ const ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); ok(); }catch(e){} ta.remove(); };
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok,aMano); else aMano();
+    return;
+  }
+  if(a==='arbol'){ const pt=getPTree(plat); pt.fuera=(pt.fuera||[]).filter(x=>x!==id); setPTree(plat,pt); pmTrasCambio();
+    if(window.__showToast)window.__showToast('De vuelta en el Árbol','ok'); return; }
+  if(a==='ocultar'){ v.oculto=true; return guarda('Oculto. Lo ves con «Ver ocultos», al final del tablero'); }
+  if(a==='mostrar'){ v.oculto=false; return guarda('Otra vez a la vista'); }
+  if(a==='borrar'){
+    showConfirm('¿Eliminar «'+esc(v.title||'Sin título')+'»?<br><span style="font-size:12px;color:var(--muted)">Esta acción no se puede deshacer.</span>',()=>{
+      setPVids(plat,getPVids(plat).filter(z=>z.id!==id)); pmTrasCambio();
+      if(window.__showToast)window.__showToast('Video eliminado','ok');
+    });
+  }
+}
+document.addEventListener('contextmenu',e=>{
+  const c=e.target.closest&&e.target.closest('#boardWrap .video-card[data-id],#pmCalPanel [data-id]');
+  if(!c||e.target.closest('input,textarea,[contenteditable="true"]'))return;
+  e.preventDefault();
+  pmMenuAbre(c.dataset.id,e.clientX,e.clientY);
+});
+document.addEventListener('pointerdown',e=>{ if(!(e.target.closest&&e.target.closest('#pmMenu')))pmMenuCierra(); },true);
+document.addEventListener('keydown',e=>{
+  const m=document.getElementById('pmMenu'); if(!m||!m.classList.contains('on'))return;
+  if(e.key==='Escape'){ e.preventDefault(); pmMenuCierra(); return; }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault(); const l=[...m.querySelectorAll('button')], i=l.indexOf(document.activeElement);
+    l[(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length].focus();
+  }
+});
+addEventListener('blur',pmMenuCierra); addEventListener('resize',pmMenuCierra);
+document.addEventListener('scroll',pmMenuCierra,true);
 /* al cambiar de vista con cualquier botón del sidebar, el calendario se oculta */
 const __origSetActiveNav=setActiveNav;
 setActiveNav=function(sel){ __origSetActiveNav(sel); const cp=document.getElementById('pmCalPanel'); if(cp)cp.style.display='none';
-  const rp=document.getElementById('pmRefsPanel'); if(rp)rp.style.display='none'; };
+  const rp=document.getElementById('pmRefsPanel'); if(rp)rp.style.display='none';
+  const pc=document.getElementById('pmCompPanel'); if(pc)pc.style.display='none';
+  /* Lo que la vista anterior escondió o renombró vuelve a su sitio; la vista que
+     se abre lo cambia después si le toca (antes, al volver de Referencias, el
+     título seguía diciendo «Referencias» y «+ Nuevo video» no regresaba). */
+  const bp=document.querySelector('.btn.btn-primary'); if(bp)bp.style.display='';
+  try{ document.getElementById('platTitle').textContent=PLATS[plat].title;
+       document.getElementById('platSub').textContent=PLATS[plat].sub; }catch(e){} };
 /* al cerrar el modal (guardar/cancelar), si el calendario está abierto se refresca */
 const __origCloseModal=closeModal;
 closeModal=function(){ __origCloseModal(); const cp=document.getElementById('pmCalPanel'); if(cp&&cp.style.display==='flex')pmRenderCal(); };
 window.__bootApp=__bootApp;
+
+/* ══ COMPARTIR MI PANEL · COMPARTIDOS (10 nov 2026) ══
+   Cada administrador tiene su panel. Desde «Compartir» marca quién puede verlo o
+   editarlo; quien lo recibe lo encuentra en COMPARTIDOS. Abrir un panel es
+   recargar esta misma herramienta con «?de=<correo>»: así nada de un panel se
+   queda en la memoria del otro. Quién puede qué lo decide el servidor. */
+async function pmApi(action,payload){
+  const r=await fetch('/api/planner',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',
+    body:JSON.stringify(Object.assign({action},payload||{}))});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.ok===false) throw new Error((j&&j.error)||('HTTP '+r.status));
+  return j;
+}
+const pmEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pmNombre=p=>String((p&&p.name)||((p&&p.email)||'').split('@')[0]||'Alguien').trim();
+const pmPila=p=>pmNombre(p).split(/\s+/)[0];
+function pmAvi(p,cls){
+  const img=p&&(p.image||p.photo);
+  if(img && /^(https?:|data:image\/|\/)/i.test(img)) return '<span class="'+cls+'"><img src="'+pmEsc(img)+'" alt=""></span>';
+  return '<span class="'+cls+'">'+pmEsc(pmNombre(p).charAt(0).toUpperCase())+'</span>';
+}
+function pmHace(ms){
+  if(!ms) return 'sin cambios aún';
+  const m=Math.round((Date.now()-ms)/60000);
+  if(m<1) return 'cambió hace un momento';
+  if(m<60) return 'cambió hace '+m+'\u00a0min';
+  const h=Math.round(m/60); if(h<24) return 'cambió hace '+h+'\u00a0h';
+  const d=Math.round(h/24); return 'cambió hace '+d+(d===1?'\u00a0día':'\u00a0días');
+}
+async function pmIrAPanel(de){
+  try{ await window.__flushPending(); }catch(e){}
+  /* «?mio=1»: lo pediste tú, así que tu panel se queda aunque esté vacío. */
+  location.href=location.pathname+(de?('?de='+encodeURIComponent(de)):'?mio=1');
+}
+function pmVuelveAMiPanel(){ pmIrAPanel(''); }
+
+/* La franja de arriba cuando el panel es de otra persona. */
+window.pmMuestraAjeno=function(d,permiso){
+  const b=document.getElementById('pmAjeno'); if(!b) return;
+  const edita=permiso==='editar';
+  document.documentElement.classList.toggle('solo-ver',!edita);
+  b.innerHTML=pmAvi(d||{},'pa-avi')
+    +'<div class="pa-txt"><b>Estás en el panel de '+pmEsc(pmNombre(d))+'</b>'
+    +'<i>'+(edita?'Puedes editarlo: lo que cambies lo ve también '+pmEsc(pmPila(d))+'.':'Solo para ver: lo que muevas aquí no se guarda.')+'</i></div>'
+    +'<button class="pa-volver" onclick="pmVuelveAMiPanel()">Volver a mi panel</button>';
+  b.hidden=false;
+};
+
+function pmOpenComp(btn){
+  if(typeof cerrarLab==='function') cerrarLab();
+  if(spyActive)closeYtSpy();
+  if(covActive)closeCoverAll();
+  setActiveNav(btn);
+  document.getElementById('boardWrap').style.display='none';
+  document.getElementById('treeCanvas').style.display='none';
+  document.getElementById('platTitle').textContent='Compartidos';
+  document.getElementById('platSub').textContent='Los paneles que otros administradores te compartieron';
+  document.querySelector('.btn.btn-primary').style.display='none';
+  document.getElementById('pmCompPanel').style.display='flex';
+  pmPintaCompartidos();
+}
+async function pmPintaCompartidos(){
+  const body=document.getElementById('pcBody'); if(!body) return;
+  body.innerHTML='<div class="pc-cargando">Buscando paneles…</div>';
+  let r;
+  try{ r=await pmApi('compartidosConmigo'); }
+  catch(e){ body.innerHTML='<div class="pc-vacio">No se pudo cargar la lista: '+pmEsc(e.message)+'</div>'; return; }
+  const de=window.__PANEL_DE||'', yo=window.__YO||{};
+  const tarjeta=(p,sub,on,ir)=>'<button type="button" class="pc-card'+(on?' on':'')+'" data-de="'+pmEsc(p.email===yo.email?'':p.email)+'"'
+      +(on?'':' onclick="pmIrAPanel(this.dataset.de)"')+'>'+pmAvi(p,'pc-avi')
+      +'<div class="pc-who"><b>'+pmEsc(p.titulo||pmNombre(p))+'</b><i>'+pmEsc(sub)+'</i></div>'
+      +'<span class="pc-ir">'+(on?'Estás aquí':ir)+'</span></button>';
+  const paneles=r.paneles||[];
+  let html='<div class="pc-lista">'+tarjeta(Object.assign({},yo,{titulo:'Mi panel'}),'Tú decides quién lo\u00a0ve',!de,'Abrir')+'</div>';
+  html+='<div class="pc-sec">Te compartieron</div>';
+  if(!paneles.length){
+    html+='<div class="pc-vacio">Todavía nadie te ha compartido su panel. Cuando un administrador te marque en «Compartir», su panel aparece aquí.</div>';
+  } else {
+    html+='<div class="pc-lista">'+paneles.map(p=>tarjeta(p,(p.permiso==='editar'?'Puedes editar':'Solo ver')+' · '+pmHace(p.cuando),de===p.email,'Abrir')).join('')+'</div>';
+  }
+  body.innerHTML=html;
+}
+
+let pmGente=[], pmCompartido={}, pmGuardando=Promise.resolve();
+async function pmAbreCompartir(){
+  const ov=document.getElementById('pmShare'), list=document.getElementById('psList');
+  ov.classList.add('open');
+  list.innerHTML='<div class="pc-cargando">Cargando administradores…</div>';
+  pmEstadoCompartir('');
+  try{
+    const r=await pmApi('compartirLeer');
+    pmGente=r.gente||[]; pmCompartido=r.compartido||{};
+    pmPintaGente();
+  }catch(e){ list.innerHTML='<div class="pc-vacio">No se pudo cargar la lista: '+pmEsc(e.message)+'</div>'; }
+}
+function pmCierraCompartir(){ document.getElementById('pmShare').classList.remove('open'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const ov=document.getElementById('pmShare'); if(ov&&ov.classList.contains('open')){ e.stopPropagation(); pmCierraCompartir(); } } },true);
+function pmEstadoCompartir(txt,err){
+  const s=document.getElementById('psEstado'); if(!s) return;
+  if(txt){ s.textContent=txt; s.className=err?'err':''; return; }
+  const n=Object.values(pmCompartido).filter(Boolean).length;
+  s.className='';
+  s.textContent=n===1?'Lo puede abrir 1 persona además de\u00a0ti.':n?('Lo pueden abrir '+n+' personas además de\u00a0ti.'):'Ahora solo tú ves tu\u00a0panel.';
+}
+function pmPintaGente(){
+  const list=document.getElementById('psList');
+  if(!pmGente.length){ list.innerHTML='<div class="pc-vacio">Todavía no hay más administradores en la plataforma.</div>'; pmEstadoCompartir(); return; }
+  const OPC=[['','No'],['ver','Ver'],['editar','Editar']];
+  list.innerHTML=pmGente.map(g=>{
+    const v=pmCompartido[g.email]||'';
+    return '<div class="ps-row">'+pmAvi(g,'ps-avi')
+      +'<div class="ps-who"><b>'+pmEsc(pmNombre(g))+'</b><i>'+pmEsc(g.email)+'</i></div>'
+      +'<div class="ps-seg" role="radiogroup" aria-label="Acceso de '+pmEsc(pmNombre(g))+'" data-de="'+pmEsc(g.email)+'">'
+      +OPC.map(o=>'<button type="button" role="radio" aria-checked="'+(v===o[0])+'" data-v="'+o[0]+'" class="'+(v===o[0]?'on':'')+'" onclick="pmMarca(this)">'+o[1]+'</button>').join('')
+      +'</div></div>';
+  }).join('');
+  pmEstadoCompartir();
+}
+function pmMarca(b){
+  const seg=b.parentNode, de=seg.dataset.de, v=b.dataset.v;
+  if((pmCompartido[de]||'')===v) return;
+  pmCompartido[de]=v;
+  seg.querySelectorAll('button').forEach(x=>{ x.classList.toggle('on',x===b); x.setAttribute('aria-checked',String(x===b)); });
+  const quien=pmPila(pmGente.find(g=>g.email===de)||{email:de});
+  pmEstadoCompartir('Guardando…');
+  const pedido={}; pedido[de]=v;
+  pmGuardando=pmGuardando.then(()=>pmApi('compartirGuardar',{compartido:pedido})).then(r=>{
+    pmCompartido=r.compartido||pedido;
+    pmEstadoCompartir();
+    window.__showToast&&window.__showToast(
+      v==='editar'?(quien+' ya puede ver y editar tu panel'):v==='ver'?(quien+' ya puede ver tu panel'):(quien+' ya no ve tu panel'),'ok');
+  }).catch(e=>{
+    pmEstadoCompartir('No se pudo guardar: '+e.message,true);
+    pmAbreCompartir();   // se vuelve a leer lo que de verdad quedó guardado
+  });
+}
 </script>
 
 <div id="wm">Club de Monetización</div>
 <!-- ════════════════════════════════════
      SINCRONIZACIÓN CON LA PLATAFORMA DEL CLUB
-     Traído del panel del Máster tal cual. Allá cada alumno guardaba lo suyo en
-     Vercel Blob; aquí hay UNA copia para todo el equipo, en /api/planner, y la
-     sesión es la de la plataforma (la cookie viaja sola).
-     De la herramienta no se cambió ni una línea: solo este bloque.
+     Traído del panel del Máster. Desde el 10 nov 2026 cada administrador tiene su
+     panel en /api/planner y puede compartirlo; «?de=<correo>» abre el de otra
+     persona. Cada llamada dice de qué panel habla (de) y que es la herramienta
+     nueva (v:2). La sesión es la de la plataforma (la cookie viaja sola).
 ════════════════════════════════════ -->
 <script type="module">
 if(window.self!==window.top)document.documentElement.classList.add('embed'); /* incrustado en la plataforma */
@@ -5273,16 +6182,33 @@ const statusEl = document.getElementById('loginStatus');
 
 function setStatus(msg,err){ if(statusEl){ statusEl.textContent=msg||''; statusEl.className='login-status'+(err?' err':''); } }
 
+const PANEL_DE = window.__PANEL_DE || '';
+/* La versión de esta herramienta. Si el servidor dice que hay una más nueva, se recarga sola. */
+const VERSION_PLANNER = 15;   // 15 = al pegar un link se llena solo el título · 14 = tus portadas A/B + todas del mismo tamaño · 13 = «Principal anterior» en las pruebas A/B · 12 = portadas en prueba A/B (24 nov 2026) · 11 = Árbol que solo quita del Árbol + Ctrl+Z/Ctrl+Y · 10 = publicados aparte, por fecha · 9 = clic derecho en las portadas · 8 = el día de hoy marcado en el calendario · 7 = calendario con portadas que se arrastran (23 nov 2026)
 async function call(action,payload){
   const r=await fetch('/api/planner',{
     method:'POST',
     headers:{'content-type':'application/json'},
     credentials:'same-origin',
-    body:JSON.stringify(Object.assign({action},payload||{})),
+    body:JSON.stringify(Object.assign({action, de:PANEL_DE, v:VERSION_PLANNER},payload||{})),
   });
   const j=await r.json().catch(()=>({}));
-  if(!r.ok||j.ok===false) throw new Error((j&&j.error)||('HTTP '+r.status));
+  if(!r.ok||j.ok===false){
+    const e=new Error((j&&j.error)||('HTTP '+r.status));
+    e.sinAcceso=!!j.sinAcceso; e.soloVer=!!j.soloVer; e.viejo=!!j.viejo;
+    e.conflicto=!!j.conflicto; e.datos=j; e.status=r.status;
+    throw e;
+  }
   return j;
+}
+
+/* Lo que puedo hacer con el panel que tengo delante: «editar» o «ver». */
+let permiso = 'editar';
+let avisoSoloVer = 0;
+/* Si me quitan el acceso mientras lo tengo abierto, de vuelta a mi panel. */
+function sinAccesoYa(){
+  window.__showToast && window.__showToast('Este panel ya no está compartido contigo','err');
+  setTimeout(()=>{ location.replace(location.pathname+'?mio=1'); }, 1800);
 }
 
 /* Lo que se guarda es de todo el equipo, así que se anota quién lo tocó y cuándo
@@ -5295,16 +6221,212 @@ const tocadoPorMi = {};
    equipo de un cambio que no existe. */
 const ultimoSabido = {};
 
-async function pushKey(key,json){
-  if (ultimoSabido[key] === json) return;   // idéntico: no hay nada que guardar
-  try{
-    const r = await call('plannerSet',{key,value:json});
-    tocadoPorMi[key] = r.ahora || Date.now();
-    ultimoSabido[key] = json;
-  }catch(e){
-    console.error('nube',key,e);
-    window.__showToast&&window.__showToast('No se pudo guardar: '+e.message,'err');
+/* ══ GUARDAR SIN PERDER NADA (11 nov 2026) ══════════════════════════════════════
+   Lo que pasó: César subió portadas y recursos, la sección de videos ya pesaba 4.2 MB
+   porque cada portada iba dentro en base64, Vercel no recibe más de 4.5 MB por
+   petición y esos guardados fallaron (413). La pestaña siguió enseñándolos, pero al
+   llegar la copia del servidor (o al recargar) ya no estaban. Tres reglas desde hoy:
+   1. Cada imagen se sube sola y la sección solo lleva su dirección: ya no hay tope.
+   2. Se guarda sobre una versión conocida (`base`). Si alguien guardó encima, se juntan
+      los dos cambios en vez de que gane el último.
+   3. Lo que no se pudo guardar se queda en la pestaña, se reintenta solo y nada de
+      fuera lo pisa mientras tanto (ni el tiempo real ni la recarga por versión nueva). */
+const baseDe = {};          // por sección: la hora de la copia del servidor sobre la que trabajo
+const subidas = new Map();  // imagen en base64 → su dirección, para no subirla dos veces
+const enCurso = {};         // una sola subida por sección a la vez
+const reintento = {}, intentos = {};
+let avisoFallo = 0;
+const RE_IMG = /data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+/g;
+const IMG_MIN = 8000, IMG_MAX = 4400000;
+
+/* Una imagen que ni sola cabe en una petición se achica (lado mayor y calidad). */
+function achica(src){
+  return new Promise((res,rej)=>{
+    const im=new Image();
+    im.onload=()=>{
+      const mayor=Math.max(im.naturalWidth,im.naturalHeight)||1;
+      let lado=Math.min(2560,mayor);
+      for(let i=0;i<8;i++){
+        const k=lado/mayor, c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        let out=c.toDataURL('image/webp',.86);
+        if(!/^data:image\/webp/.test(out)) out=c.toDataURL('image/jpeg',.86);
+        if(out.length<=IMG_MAX) return res(out);
+        lado=Math.round(lado*.78);
+      }
+      rej(new Error('La imagen es demasiado grande'));
+    };
+    im.onerror=()=>rej(new Error('No se pudo leer la imagen'));
+    im.src=src;
+  });
+}
+
+/* Sube aparte las imágenes que vengan dentro de la sección y deja su dirección. */
+async function aligera(json){
+  const halladas=[...new Set((json.match(RE_IMG)||[]).filter(s=>s.length>=IMG_MIN))];
+  for(const d of halladas){
+    if(subidas.has(d)) continue;
+    const dato = d.length>IMG_MAX ? await achica(d) : d;
+    const r = await call('plannerImg',{data:dato});
+    subidas.set(d, r.url);
   }
+  return halladas.length ? json.replace(RE_IMG, m=>subidas.get(m)||m) : json;
+}
+
+/* Junta dos versiones hechas sobre la misma base: lo que cambió cada quien se queda.
+   Listas de cosas con id (videos, nodos, recursos…): por id; lo nuevo de los dos se
+   queda, lo borrado por uno sin que el otro lo tocara se va. Listas de textos (como los
+   tres textos de portada): casilla por casilla. Si los dos cambiaron lo mismo, gana lo
+   mío, que es lo último que se hizo. */
+const mismo=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const esObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+function junta(base,mio,suyo){
+  if(mismo(mio,suyo)) return mio;
+  if(base!==undefined&&mismo(mio,base)) return suyo;
+  if(base!==undefined&&mismo(suyo,base)) return mio;
+  if(Array.isArray(mio)&&Array.isArray(suyo)){
+    const b=Array.isArray(base)?base:[];
+    const deObjetos=[mio,suyo,b].every(a=>a.every(x=>x&&typeof x==='object'));
+    if(!deObjetos){
+      if(mio.length===suyo.length&&mio.length===b.length) return mio.map((x,i)=>junta(b[i],x,suyo[i]));
+      return mio;
+    }
+    const llave=x=>(x&&x.id!=null)?'id:'+x.id:'json:'+JSON.stringify(x);
+    const B=new Map(b.map(x=>[llave(x),x])), M=new Map(mio.map(x=>[llave(x),x])), S=new Map(suyo.map(x=>[llave(x),x]));
+    const sale=[];
+    mio.forEach(x=>{
+      const k=llave(x);
+      if(S.has(k)) sale.push(junta(B.get(k),x,S.get(k)));
+      else if(!B.has(k)||!mismo(x,B.get(k))) sale.push(x);   // nuevo mío, o lo cambié yo
+      // si no: el otro lo borró y yo no lo toqué → se va
+    });
+    /* Lo nuevo del otro entra junto a lo que tenía delante en su lista. */
+    suyo.forEach((x,i)=>{
+      const k=llave(x);
+      if(M.has(k)) return;
+      if(B.has(k)&&mismo(x,B.get(k))) return;                 // yo lo borré y él no lo tocó
+      let pos=0;
+      for(let j=i-1;j>=0;j--){ const p=sale.findIndex(y=>llave(y)===llave(suyo[j])); if(p>=0){ pos=p+1; break; } }
+      sale.splice(pos,0,x);
+    });
+    return sale;
+  }
+  if(esObj(mio)&&esObj(suyo)){
+    const b=esObj(base)?base:{}, sale={};
+    new Set([...Object.keys(mio),...Object.keys(suyo)]).forEach(k=>{
+      const enM=k in mio, enS=k in suyo, enB=k in b;
+      if(enM&&enS) sale[k]=junta(enB?b[k]:undefined,mio[k],suyo[k]);
+      else if(enM){ if(!(enB&&mismo(mio[k],b[k]))) sale[k]=mio[k]; }
+      else { if(!(enB&&mismo(suyo[k],b[k]))) sale[k]=suyo[k]; }
+    });
+    return sale;
+  }
+  return mio;
+}
+window.__juntaTexto=(b,m,s)=>juntaTexto(b,m,s);
+function juntaTexto(baseTxt,mioTxt,suyoTxt){
+  if(suyoTxt==null) return mioTxt;
+  let base, mio, suyo;
+  try{ mio=JSON.parse(mioTxt); suyo=JSON.parse(suyoTxt); }catch(e){ return mioTxt; }
+  try{ base=baseTxt==null?undefined:JSON.parse(baseTxt); }catch(e){ base=undefined; }
+  return JSON.stringify(junta(base,mio,suyo));
+}
+
+function avisaFallo(){
+  if (Date.now() - avisoFallo < 8000) return;
+  avisoFallo = Date.now();
+  window.__showToast && window.__showToast('No se pudo guardar todavía: lo reintento solo. No cierres esta pestaña.','err');
+}
+
+async function subeSeccion(key){
+  const json = localStorage.getItem(key);
+  if (json == null || ultimoSabido[key] === json) { window.__sinSubir.delete(key); return; }
+  const mioLigero = await aligera(json);
+  let ligero = mioLigero, junto = false, final = null;
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    if (ultimoSabido[key] === ligero) { final = ligero; break; }
+    try {
+      const r = await call('plannerSet',{key, value:ligero, base: baseDe[key]||0});
+      tocadoPorMi[key] = r.ahora || Date.now();
+      baseDe[key] = r.ahora || 0;
+      ultimoSabido[key] = final = (typeof r.value === 'string' ? r.value : ligero);
+      break;
+    } catch (e) {
+      if (!e.conflicto) throw e;
+      /* Alguien guardó encima: se junta lo mío con lo suyo y se vuelve a guardar. */
+      const suyo = (e.datos && typeof e.datos.value === 'string') ? e.datos.value : null;
+      ligero = juntaTexto(ultimoSabido[key], ligero, suyo);
+      if (suyo != null) ultimoSabido[key] = suyo; else delete ultimoSabido[key];
+      baseDe[key] = (e.datos && e.datos.cuando) || 0;
+      junto = true;
+    }
+  }
+  if (final == null) throw new Error('No se pudo juntar con los cambios del equipo');
+  const ahoraLocal = localStorage.getItem(key);
+  if (ahoraLocal === json) {
+    if (final !== json) window.__rawSet(key, final);   // direcciones en vez de base64, y lo del equipo
+    window.__sinSubir.delete(key);
+    intentos[key] = 0;
+  } else if (junto && ahoraLocal != null) {
+    /* Se siguió escribiendo mientras se juntaba: lo nuevo también se junta con lo que quedó
+       guardado, para que lo del equipo no se vaya en la siguiente vuelta. */
+    const nuevo = await aligera(ahoraLocal);
+    if (localStorage.getItem(key) === ahoraLocal) window.__rawSet(key, juntaTexto(mioLigero, nuevo, final));
+  }
+  if (junto) {
+    setTimeout(()=>repintaSecciones([key]), 30);
+    window.__showToast && window.__showToast('Guardado junto con los cambios del equipo');
+  }
+  // Si mientras subía hubo otro cambio, la vuelta de pushKey lo sube.
+}
+
+async function pushKey(key,json){
+  if (permiso !== 'editar') {
+    if (ultimoSabido[key] === json) { window.__sinSubir.delete(key); return; }
+    /* Solo para ver: no se sube nada y la sección vuelve a como está guardada. */
+    window.__sinSubir.delete(key);
+    if (typeof ultimoSabido[key] === 'string') window.__rawSet(key, ultimoSabido[key]); else window.__rawRemove(key);
+    setTimeout(()=>repintaSecciones([key]), 30);
+    if (Date.now() - avisoSoloVer > 4000) {
+      avisoSoloVer = Date.now();
+      window.__showToast && window.__showToast('Este panel es solo para ver: lo que cambies no se guarda','err');
+    }
+    return;
+  }
+  /* Una sola subida por sección. Si llega otro cambio mientras sube, al terminar se sube
+     lo último que haya en la pestaña. */
+  if (enCurso[key]) { enCurso[key].otra = true; return enCurso[key].p; }
+  const tarea = { otra:false };
+  tarea.p = (async () => {
+    try {
+      let n = 0;
+      do { tarea.otra = false; await subeSeccion(key); n++; }
+      while (n < 4 && (tarea.otra || window.__sinSubir.has(key)));
+      clearTimeout(reintento[key]);
+      if (window.__sinSubir.has(key)) {
+        // Se siguió escribiendo mientras subía: una vuelta más en un momento.
+        reintento[key] = setTimeout(()=>pushKey(key, localStorage.getItem(key)), 1500);
+      } else if (avisoFallo && !window.__sinSubir.size) {
+        avisoFallo = 0; window.__showToast && window.__showToast('Listo: ya quedó guardado');
+      }
+    } catch (e) {
+      console.error('nube',key,e);
+      if (e.sinAcceso) return sinAccesoYa();
+      if (e.soloVer) { permiso = 'ver'; window.pmMuestraAjeno && window.pmMuestraAjeno(window.__DUENO||{}, 'ver'); return; }
+      if (e.viejo) { location.reload(); return; }
+      /* Se queda en la pestaña y se reintenta solo, cada vez con más calma. */
+      window.__sinSubir.add(key);
+      intentos[key] = (intentos[key]||0) + 1;
+      clearTimeout(reintento[key]);
+      reintento[key] = setTimeout(()=>pushKey(key, localStorage.getItem(key)), Math.min(60000, 3000*intentos[key]));
+      avisaFallo();
+    } finally {
+      delete enCurso[key];
+    }
+  })();
+  enCurso[key] = tarea;
+  return tarea.p;
 }
 
 function mostrarIntro(st){
@@ -5316,7 +6438,7 @@ function mostrarIntro(st){
   nm.textContent=nombre?('Hola, '+nombre):'Hola';
   const sub=document.querySelector('.login-sub'); if(sub) sub.style.display='none';
   box.style.display='flex';
-  setStatus('Abriendo el planner del equipo…');
+  setStatus(PANEL_DE ? 'Abriendo el panel compartido…' : 'Abriendo tu panel…');
 }
 
 /* ── Tiempo real ──────────────────────────────────────────────────────────────
@@ -5334,6 +6456,8 @@ function repintaSecciones(cambiadas){
   const prueba = (que, fn) => { try { fn(); } catch (e) { console.warn('[planner] no se pudo repintar', que, e); } };
 
   if (toca('content_os_v2') || toca('content_tree_v3')) prueba('contenido', () => window.render && window.render());
+  /* Si alguien del equipo programa un video, el calendario abierto lo enseña solo */
+  if (toca('content_os_v2')) prueba('calendario', () => window.pmCalRepinta && window.pmCalRepinta());
   if (toca('content_matrix_v1')) prueba('matriz', () => window.initMatrix && window.initMatrix());
   if (toca('yt_spy_v1')) prueba('espía', () => window.renderSpySaved && window.renderSpySaved());
   if (toca('cover_os_v1')) prueba('portadas', () => window.renderCovProjects && window.renderCovProjects());
@@ -5360,59 +6484,114 @@ function arrancaTiempoReal(yaConocido){
 
   setInterval(async () => {
     if (document.hidden || hayAlgoAbierto()) return;
-    let info; try { info = await call('plannerCuando',{}); } catch { return; }
+    let info; try { info = await call('plannerCuando',{}); } catch (e) { if (e && e.sinAcceso) sinAccesoYa(); if (e && e.viejo) location.reload(); return; }
+    /* Hay una versión nueva publicada: se guarda lo pendiente y se recarga, para que todos
+       vean lo mismo. */
+    if (info.herramienta && info.herramienta > VERSION_PLANNER) {
+      /* Solo si todo quedó guardado: recargar con algo sin subir sería perderlo. */
+      let listo = false;
+      try { listo = await window.__flushPending(); } catch (e) {}
+      if (listo) { location.reload(); return; }
+    }
+    /* Si el dueño cambió mi permiso (de editar a ver o al revés), se nota al momento. */
+    if (PANEL_DE && info.permiso && info.permiso !== permiso) {
+      permiso = info.permiso;
+      window.pmMuestraAjeno && window.pmMuestraAjeno(window.__DUENO||{}, permiso);
+    }
     const cambiadas = SYNC_KEYS.filter(k => {
       const t = (info.cuando||{})[k] || 0;
       if (!t) return false;
       if (t <= (ultimo[k]||0)) return false;
-      if (tocadoPorMi[k] && Math.abs(t - tocadoPorMi[k]) < 2500) { ultimo[k] = t; return false; }
+      // La versión que ya tengo (la traje o la guardé yo): nada que traer.
+      if (t === baseDe[k]) { ultimo[k] = t; return false; }
+      /* Con un cambio mío sin guardar no se pisa: se sube y se junta con lo del otro. */
+      if (window.__sinSubir.has(k)) { if (!enCurso[k]) pushKey(k, localStorage.getItem(k)); return false; }
       return true;
     });
-    if (!cambiadas.length) { Object.assign(ultimo, info.cuando||{}); return; }
+    if (!cambiadas.length) {
+      SYNC_KEYS.forEach(k => { if (!window.__sinSubir.has(k) && (info.cuando||{})[k]) ultimo[k] = Math.max(ultimo[k]||0, info.cuando[k]); });
+      return;
+    }
 
     let datos; try { datos = await call('plannerGet',{}); } catch { return; }
-    cambiadas.forEach(k => {
+    const traidas = cambiadas.filter(k => !window.__sinSubir.has(k) && !enCurso[k]);
+    traidas.forEach(k => {
       const v = (datos.values||{})[k];
-      if (typeof v === 'string') { window.__rawSet(k, v); ultimoSabido[k] = v; }
-      else window.__rawRemove(k);
+      if (typeof v === 'string') { window.__rawSet(k, v); ultimoSabido[k] = v; baseDe[k] = (datos.cuando||{})[k] || baseDe[k] || 0; }
+      else { window.__rawRemove(k); delete ultimoSabido[k]; baseDe[k] = 0; }
+      ultimo[k] = Math.max((info.cuando||{})[k] || 0, baseDe[k] || 0);
     });
-    Object.assign(ultimo, info.cuando||{});
-    const quien = (info.quien||{})[cambiadas[0]];
+    if (!traidas.length) return;
+    const quien = (info.quien||{})[traidas[0]];
     window.__showToast && window.__showToast(
       quien ? ('Actualizado por ' + String(quien).split('@')[0]) : 'Actualizado por el equipo'
     );
     // Se repinta con lo que acaba de llegar, sin recargar nada.
-    repintaSecciones(cambiadas);
+    repintaSecciones(traidas);
   }, 6000);
 }
 
-async function boot(){
-  setStatus('Cargando el planner del equipo…');
+async function boot(intento){
+  intento = intento || 0;
+  setStatus(PANEL_DE ? 'Cargando el panel compartido…' : 'Cargando tu panel…');
   let me=null;
   try{ me=await call('me',{}); }
   catch(e){ setStatus('Entra en la plataforma para usar el planner.',true); return; }
   const st=me.me||{};
+  window.__YO={ email:String(st.email||'').toLowerCase(), name:st.name||'', photo:st.photo||'' };
+  // ¿Me mandaron a mi propio panel por su correo? Es el mío: sin «?de=».
+  if(PANEL_DE && PANEL_DE===window.__YO.email){ location.replace(location.pathname+'?mio=1'); return; }
   mostrarIntro(st);
 
-  const t0=Date.now();
-  let pulled=null;
-  try{ pulled=await call('plannerGet',{}); }catch(e){ console.error('nube',e); }
+  let pulled=null, fallo=null;
+  try{ pulled=await call('plannerGet',{}); }catch(e){ fallo=e; if(!e.sinAcceso) console.error('nube',e); }
 
-  if(pulled&&pulled.values&&Object.keys(pulled.values).length){
-    // Lo del equipo manda: es una sola copia compartida.
-    SYNC_KEYS.forEach(k=>{
-      if(typeof pulled.values[k]==='string'){ window.__rawSet(k,pulled.values[k]); ultimoSabido[k]=pulled.values[k]; }
-      else window.__rawRemove(k);
-    });
-  } else if(pulled){
-    // Primera vez: si este navegador traía algo, se sube como punto de partida.
-    SYNC_KEYS.forEach(k=>{
-      const v=localStorage.getItem(k);
-      if(v&&v.length>2&&v!=='{}'&&v!=='[]') pushKey(k,v);
-    });
+  /* Sin datos del servidor NO se arranca: con el panel de otra persona (o con el
+     tuyo recién estrenado) arrancar con lo que hubiera en este navegador y guardar
+     encima pisaría lo de verdad. Se reintenta solo. */
+  if(!pulled){
+    if(fallo && fallo.sinAcceso){
+      setStatus('Este panel ya no está compartido contigo. Te llevo al tuyo…',true);
+      setTimeout(()=>location.replace(location.pathname+'?mio=1'), 2200);
+    } else if(fallo && fallo.viejo){
+      setStatus('El Planner se actualizó: recarga la página.',true);
+    } else {
+      setStatus('No se pudo abrir el panel. Reintentando…',true);
+      setTimeout(()=>boot(intento+1), Math.min(15000, 2500*(intento+1)));
+    }
+    return;
   }
 
-  const falta=900-(Date.now()-t0); if(falta>0) await new Promise(r=>setTimeout(r,falta));
+  /* Lo que está en la plataforma manda, también cuando está vacío. Antes, con
+     el servidor vacío, se subía lo que trajera el navegador: ahora eso subiría la
+     copia vieja del equipo al panel nuevo de otra persona. */
+  window.__limpiaCopiaVieja && window.__limpiaCopiaVieja();
+  SYNC_KEYS.forEach(k=>{
+    if(typeof (pulled.values||{})[k]==='string'){ window.__rawSet(k,pulled.values[k]); ultimoSabido[k]=pulled.values[k]; baseDe[k]=(pulled.cuando||{})[k]||0; }
+    else window.__rawRemove(k);
+  });
+  permiso = pulled.permiso || 'editar';
+
+  /* Al abrir el Planner, el resto del equipo entra al panel de Diego, que es el del equipo
+     (Diego, 11 nov: «la opción de YT me sale diferente a como le sale a César»). Así todos
+     ven lo mismo. Si no hay panel de Diego para ti y el tuyo está vacío, el compartido más
+     reciente. «Mi panel» (?mio=1) te deja en el tuyo. */
+  if(!PANEL_DE && !/[?&]mio=1/.test(location.search)){
+    let videos=0;
+    try{ const o=JSON.parse((pulled.values||{}).content_os_v2||'{}')||{};
+         Object.keys(o).forEach(p=>{ if(Array.isArray(o[p])) videos+=o[p].length; }); }catch(e){}
+    try{
+      const r=await call('compartidosConmigo',{});
+      const ps=(r.paneles||[]).slice().sort((a,b)=>(b.cuando||0)-(a.cuando||0));
+      const p=ps.find(x=>x.principal) || (!videos && ps[0]);
+      if(p){ location.replace(location.pathname+'?de='+encodeURIComponent(p.email)); return; }
+    }catch(e){}
+  }
+  if(PANEL_DE){
+    window.__DUENO = pulled.dueno || { email: PANEL_DE };
+    window.pmMuestraAjeno && window.pmMuestraAjeno(window.__DUENO, permiso);
+  }
+
   window.__setCloud({pushKey});
   window.__bootApp({displayName:st.name||'',email:st.email||'',photoURL:st.photo||''});
   arrancaTiempoReal((pulled&&pulled.cuando)||{});
@@ -5441,6 +6620,377 @@ window.__signOut=async()=>{
 };
 </script>
 
+<!-- ══ PRUEBAS A/B DE PORTADAS (24 nov 2026) ══
+     Diego: «hay canales que tienen portadas con prueba A/B y no aparecen; si un video tiene,
+     que al darle clic me enseñe las demás y que se guarden por si el creador las borra; que
+     funcione solo, con cualquier video».
+     · La tarjeta sabe de qué video de YouTube es su portada por la huella de la imagen: el
+       servidor apunta `ytde/<huella>` cuando «Obtener portada» la baja de un link.
+     · Al pegar un link se revisa sola (ytAB) y lo encontrado queda guardado para siempre.
+     · Si tiene prueba, la tarjeta lleva «A/B»; al tocarla, la galería con todas las portadas
+       y los títulos que está probando. Cada día se vuelve a revisar sola (máx. 3 por carga),
+       sin nada que pregunte a intervalos. -->
+<style>
+.pm-ab-chip{position:absolute;left:8px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;
+  border-radius:999px;border:1px solid rgba(255,217,125,.55);cursor:pointer;font-family:inherit;font-weight:800;font-size:11px;line-height:1;letter-spacing:.02em;color:#1a1200;
+  background:var(--oro-boton,linear-gradient(135deg,#FFE7A8,#FFD97D 38%,#C9A040 78%,#B98E2E));box-shadow:0 6px 16px rgba(0,0,0,.45);
+  transition:transform .15s,box-shadow .15s;}
+.pm-ab-chip:hover,.pm-ab-chip:focus-visible{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.55);outline:none;}
+.pm-ab-chip svg{width:14px;height:14px;flex:none}
+.pm-ab-chip.solo-t{background:rgba(9,15,32,.86);color:#FFD97D;border-color:rgba(201,160,64,.55);}
+#pmAbModal{margin:-4px 0 16px;}
+#pmAbModal:empty{display:none;}
+.pab-franja{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(201,160,64,.3);
+  background:linear-gradient(180deg,rgba(201,160,64,.08),rgba(201,160,64,.03));}
+.pab-franja .pab-tx{flex:1;min-width:0;font-size:12.5px;line-height:1.4;color:var(--muted);text-wrap:pretty;}
+.pab-franja .pab-tx b{display:block;color:#fff;font-size:13px;}
+.pab-minis{display:flex;gap:6px;flex:none;}
+.pab-minis img{width:64px;height:36px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,.12);}
+.pab-franja button{flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;cursor:pointer;font-family:inherit;font-weight:800;font-size:12px;color:#1a1200;background:var(--oro-boton);}
+.pab-franja.cargando .pab-tx b::after{content:'';display:inline-block;width:10px;height:10px;margin-left:8px;border-radius:50%;
+  border:2px solid rgba(255,217,125,.35);border-top-color:#FFD97D;animation:pabGira .8s linear infinite;vertical-align:-1px;}
+@keyframes pabGira{to{transform:rotate(360deg)}}
+@media(max-width:560px){.pab-minis{display:none}}
+#pmAbGal{position:fixed;inset:0;z-index:99980;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(2,5,15,.72);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+#pmAbGal.on{display:flex;}
+.pab-caja{position:relative;width:min(1040px,100%);max-height:calc(100vh - 48px);overflow:auto;border-radius:18px;padding:22px 22px 18px;color:#fff;
+  background:linear-gradient(180deg,rgba(20,30,58,.99),rgba(9,15,32,.99));border:1px solid rgba(201,160,64,.3);box-shadow:0 30px 80px rgba(0,0,0,.65);}
+.pab-cab{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;}
+.pab-cab>div{flex:1;min-width:0;}
+.pab-k{font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#C9A040;margin-bottom:5px;}
+.pab-cab h3{margin:0;font-size:20px;line-height:1.25;text-wrap:balance;}
+.pab-cab p{margin:5px 0 0;font-size:12.8px;line-height:1.5;color:var(--muted);text-wrap:pretty;}
+.pab-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid rgba(140,175,235,.25);background:none;color:var(--muted);cursor:pointer;font-size:15px;}
+.pab-x:hover{color:#fff;background:rgba(255,255,255,.06);}
+.pab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.pab-it{margin:0;border-radius:14px;overflow:hidden;border:1px solid rgba(140,175,235,.18);background:#0a1122;}
+.pab-it.principal{border-color:rgba(201,160,64,.55);}
+.pab-it .pab-img{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;cursor:zoom-in;background:#05091a;overflow:hidden;}
+/* ⚠️ Mismo tamaño SIEMPRE (24 nov 2026, Diego: «unas se ven más pequeñas que otras»): la imagen
+   llena su caja 16:9 aunque YouTube solo dé una copia chica (la rescatada mide 336×188). */
+.pab-it .pab-img img,.pab-it .pab-img .pm-tmpl-cover,.pab-it .pab-img>div{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;}
+.pab-it figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px 12px;font-size:12px;color:var(--muted);}
+.pab-it figcaption b{color:#fff;font-size:13px;margin-right:auto;}
+.pab-est{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.04em;}
+.pab-est.on{color:#b7f5c8;background:rgba(52,199,89,.12);border:1px solid rgba(52,199,89,.35);}
+.pab-est.off{color:#ffd9a0;background:rgba(255,170,60,.1);border:1px solid rgba(255,170,60,.32);}
+.pab-it figcaption small{flex-basis:100%;font-size:11px;color:#6b7c99;}
+.pab-acc{display:flex;gap:6px;flex-basis:100%;margin-top:4px;}
+.pab-acc button{height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(201,160,64,.35);background:none;color:#FFD97D;cursor:pointer;font-family:inherit;font-weight:700;font-size:11.5px;}
+.pab-acc button:hover{background:rgba(201,160,64,.12);}
+.pab-tits{margin-top:18px;padding-top:14px;border-top:1px solid rgba(120,150,200,.14);}
+.pab-tits h4{margin:0 0 10px;font-size:13px;color:#fff;}
+.pab-tits li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);font-size:13px;line-height:1.4;text-wrap:pretty;}
+.pab-tits li+li{margin-top:6px;}
+.pab-tits li>span:first-child{flex:1;min-width:0;}
+.pab-est{flex:none;white-space:nowrap;}
+.pab-tits ul{margin:0;padding:0;list-style:none;}
+.pab-pie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:12px;color:#6b7c99;}
+.pab-pie span{flex:1;min-width:200px;text-wrap:pretty;}
+.pab-pie button,.pab-pie a{height:32px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer;text-decoration:none;}
+.pab-pie .pab-rev{border:0;color:#1a1200;background:var(--oro-boton);}
+.pab-pie .pab-rev:disabled{opacity:.6;cursor:default;}
+.pab-pie a{border:1px solid rgba(140,175,235,.28);color:#dce6f7;}
+.pab-grande{position:fixed;inset:0;z-index:99985;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,5,15,.9);cursor:zoom-out;}
+.pab-grande img{width:min(1280px,calc(100vw - 48px),calc((100vh - 48px) * 16 / 9));height:auto;aspect-ratio:16/9;object-fit:cover;
+  border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7);}
+/* ── TUS PORTADAS A/B (en el modal del video) ── */
+#pmAbPropias{margin:0 0 16px;}
+.pap-cab{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;}
+.pap-cab b{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#C9A040;white-space:nowrap;}
+.pap-cab span{font-size:12px;color:var(--muted);text-wrap:pretty;}
+.pap-fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.pap-it{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#0a1122;border:1px solid rgba(140,175,235,.18);}
+.pap-it.a{border-color:rgba(201,160,64,.55);}
+.pap-it>img,.pap-it>.pap-cov,.pap-it>.pap-cov>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.pap-letra{position:absolute;left:6px;top:6px;z-index:2;min-width:22px;height:22px;padding:0 7px;display:grid;place-items:center;border-radius:999px;
+  font-size:11px;font-weight:800;color:#1a1200;background:var(--oro-boton);box-shadow:0 3px 10px rgba(0,0,0,.45);}
+.pap-it:not(.a) .pap-letra{color:#FFD97D;background:rgba(9,15,32,.88);border:1px solid rgba(201,160,64,.5);}
+.pap-acc{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:4px;justify-content:flex-end;padding:6px;
+  background:linear-gradient(0deg,rgba(2,5,15,.85),rgba(2,5,15,0));opacity:0;transition:opacity .15s;}
+.pap-it:hover .pap-acc,.pap-it:focus-within .pap-acc{opacity:1;}
+@media(hover:none){.pap-acc{opacity:1;}}
+.pap-acc button{height:24px;padding:0 9px;border-radius:999px;border:1px solid rgba(201,160,64,.45);background:rgba(9,15,32,.9);color:#FFD97D;
+  cursor:pointer;font-family:inherit;font-weight:700;font-size:10.5px;white-space:nowrap;}
+.pap-acc button.q{color:#ffb4b4;border-color:rgba(255,120,120,.4);}
+.pap-acc button svg{display:none;}
+/* en el celular la casilla es chica: solo iconos (con su nombre para lectores de pantalla) */
+@media(max-width:600px){.pap-acc{gap:4px;padding:4px;justify-content:center;}
+  .pap-acc button{width:28px;height:28px;padding:0;display:grid;place-items:center;}
+  .pap-acc button span{display:none;}.pap-acc button svg{display:block;width:14px;height:14px;}}
+.pap-mas{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;border:1px dashed rgba(201,160,64,.45);
+  border-radius:10px;background:rgba(201,160,64,.04);color:#FFD97D;cursor:pointer;font-family:inherit;font-weight:700;font-size:11.5px;}
+.pap-mas:hover{background:rgba(201,160,64,.1);}
+.pap-mas svg{width:18px;height:18px;}
+.pap-mas small{font-weight:500;font-size:10.5px;color:var(--muted);}
+.pap-vacio{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;font-size:11px;color:var(--muted);}
+@media(max-width:600px){#pmAbGal{padding:10px}.pab-caja{padding:16px 14px 14px;max-height:calc(100vh - 20px)}.pab-grid{grid-template-columns:1fr}}
+</style>
+<script>
+(function(){
+  const AB={videos:{},deImg:{},pedidas:new Set(),revisados:new Set(),cola:[],trabajando:false,autoHechas:0};
+  window.pmAB=AB;
+  const DIA=864e5, HORA=36e5;
+  const IC_AB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="8" height="14" rx="2"/><rect x="13.5" y="5" width="8" height="14" rx="2"/></svg>';
+  const post=(action,extra)=>fetch('/api/planner',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',
+    body:JSON.stringify(Object.assign({action},extra||{}))}).then(r=>r.json().catch(()=>({ok:false}))).catch(()=>({ok:false}));
+  const imgDe=c=>{ const m=c&&c.type==='image'&&/\/api\/planner\/img\/([a-f0-9]{40})/.exec(c.value||''); return m?m[1]:''; };
+  const ytDe=v=>v?(v.yt||AB.deImg[imgDe(v.cover)]||''):'';
+  const toast=(m,t)=>{ if(window.__showToast)window.__showToast(m,t); };
+  const fecha=t=>{ try{ return new Date(t).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}); }catch(e){ return ''; } };
+  const hace=t=>{ const m=Math.round((Date.now()-t)/6e4); if(m<1)return 'hace un momento'; if(m<60)return 'hace '+m+' min';
+    const h=Math.round(m/60); if(h<24)return 'hace '+h+' h'; const d=Math.round(h/24); return 'hace '+d+(d===1?' día':' días'); };
+  /* La principal de hoy es «Principal»; si el creador la cambió, la de antes queda como «Principal anterior» */
+  const nombre=p=>{ const cs=p.claves||[p.clave]; if(cs.includes('default'))return p.enPrueba?'Principal':'Principal anterior';
+    if(cs.includes('rescatada'))return 'Rescatada'; const n=cs.map(c=>+String(c).replace(/\D/g,'')).filter(Boolean).sort()[0]; return n?'Variante '+n:'Variante'; };
+  const todos=()=>{ try{ return Object.keys(PLATS).flatMap(k=>getPVids(k)||[]); }catch(e){ try{ return getPVids(plat)||[]; }catch(er){ return []; } } };
+
+  /* ── lo guardado: una sola pregunta por imagen nueva (nada a intervalos) ── */
+  async function sincroniza(){
+    const imgs=[...new Set(todos().map(v=>imgDe(v.cover)).filter(i=>i&&!AB.pedidas.has(i)))];
+    if(!imgs.length) return;
+    imgs.forEach(i=>AB.pedidas.add(i));
+    const r=await post('ytABVer',{imgs});
+    if(!r||!r.ok){ imgs.forEach(i=>AB.pedidas.delete(i)); return; }
+    Object.assign(AB.deImg,r.deImg||{}); Object.assign(AB.videos,r.videos||{});
+    decora(); pintaModal();
+    /* Cada día se revisa sola: lo nuevo que salga en la prueba se guarda también */
+    const ligados=[...new Set(Object.values(r.deImg||{}))];
+    ligados.forEach(y=>{ const i=AB.videos[y]; if(!i||Date.now()-(i.revisado||0)>DIA) pide(y,false,true); });
+  }
+  /* ── revisar un video (en fila, de uno en uno) ── */
+  function pide(yt,forzar,auto){
+    if(!/^[\w-]{11}$/.test(yt)) return Promise.resolve(null);
+    if(auto){ if(AB.revisados.has(yt)||AB.autoHechas>=3) return Promise.resolve(null); AB.autoHechas++; }
+    AB.revisados.add(yt);
+    return new Promise(res=>{ AB.cola.push({yt,forzar,res}); sigue(); });
+  }
+  async function sigue(){
+    if(AB.trabajando) return; const t=AB.cola.shift(); if(!t) return;
+    AB.trabajando=true; AB.ahora=t.yt; pintaModal(); pintaGaleria();
+    const r=await post('ytAB',{id:t.yt,forzar:!!t.forzar});
+    AB.trabajando=false; AB.ahora='';
+    if(r&&r.ok){ AB.videos[t.yt]=r; } 
+    decora(); pintaModal(); pintaGaleria();
+    t.res(r&&r.ok?r:null); sigue();
+  }
+
+  /* ── la tarjeta: «A/B» sobre la portada ── */
+  function decora(){
+    const vids=todos();
+    document.querySelectorAll('#boardWrap .video-card[data-id]').forEach(card=>{
+      const v=vids.find(z=>z.id===card.dataset.id), yt=ytDe(v), info=yt&&AB.videos[yt];
+      const cov=card.querySelector('.card-cover'); if(!cov) return;
+      let ch=cov.querySelector('.pm-ab-chip');
+      const propias=(v&&v.abPropias||[]).length;
+      if(!propias&&(!info||!info.ab)){ if(ch)ch.remove(); return; }
+      const n=propias?propias+1:info.portadas.length, soloT=!propias&&n<2;
+      const txt=soloT?'A/B · títulos':'A/B · '+n+' portadas';
+      if(!ch){ ch=document.createElement('button'); ch.type='button'; ch.className='pm-ab-chip';
+        ch.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault();
+          if(ch.dataset.propias==='1') abrePropias(ch.dataset.vid); else abre(ch.dataset.yt,ch.dataset.vid); });
+        ch.addEventListener('pointerdown',e=>e.stopPropagation());
+        cov.appendChild(ch); }
+      ch.dataset.yt=yt||''; ch.dataset.vid=v.id; ch.dataset.propias=propias?'1':'0'; ch.classList.toggle('solo-t',soloT);
+      ch.setAttribute('aria-label','Ver la prueba A/B de este video: '+(soloT?info.titulos.length+' títulos':n+' portadas'));
+      ch.innerHTML=IC_AB+'<span>'+txt+'</span>';
+    });
+  }
+
+  /* ── el modal del video: franja con sus portadas A/B ── */
+  let modalYt='';
+  function pintaModal(){
+    const caja=document.getElementById('pmAbModal'); if(!caja) return;
+    const abierto=document.querySelector('.modal.open,.modal-overlay.open,#modal.open');
+    let yt=modalYt;
+    if(!yt){ const c=(typeof curCover==='object'&&curCover)?curCover:null; yt=AB.deImg[imgDe(c)]||''; }
+    if(!yt){ caja.innerHTML=''; return; }
+    const info=AB.videos[yt];
+    if(AB.ahora===yt&&(!info||!info.ab)){
+      caja.innerHTML='<div class="pab-franja cargando"><div class="pab-tx"><b>Buscando si tiene prueba A/B</b>Se revisa como si fueran varias personas viendo YouTube.</div></div>'; return; }
+    if(!info||!info.ab){ caja.innerHTML=''; return; }
+    const n=info.portadas.length;
+    caja.innerHTML='<div class="pab-franja"><div class="pab-minis">'+info.portadas.slice(0,3).map(p=>'<img src="'+p.url+'?w=160" alt="">').join('')+'</div>'
+      +'<div class="pab-tx"><b>Tiene prueba A/B</b>'+(n>1?n+' portadas':'')+(n>1&&info.titulos.length>1?' y ':'')+(info.titulos.length>1?info.titulos.length+' títulos':'')+(info.titulos.length>1?' guardados':' guardadas')+' aquí.</div>'
+      +'<button type="button">Ver todas</button></div>';
+    caja.querySelector('button').onclick=e=>{ e.preventDefault(); abre(yt,(typeof editId!=='undefined'&&editId)||''); };
+  }
+  function montaModal(){
+    if(document.getElementById('pmAbModal')) return;
+    const yt=document.querySelector('#tab-info .uz-yt'); if(!yt) return;
+    const d=document.createElement('div'); d.id='pmAbModal'; yt.parentNode.insertBefore(d,yt.nextSibling);
+    const pop=document.getElementById('pmRefPop'); if(pop&&pop.previousElementSibling===yt) yt.parentNode.insertBefore(d,pop.nextSibling);
+  }
+
+  /* ── la galería ── */
+  let gal=null, galYt='';
+  function abre(yt,vid){
+    galYt=yt;
+    if(!gal){
+      gal=document.createElement('div'); gal.id='pmAbGal'; gal.setAttribute('role','dialog'); gal.setAttribute('aria-modal','true'); gal.setAttribute('aria-label','Prueba A/B de portadas');
+      gal.addEventListener('click',e=>{
+        if(e.target===gal||e.target.closest('.pab-x')){ cierra(); return; }
+        const g=e.target.closest('.pab-img'); if(g){ if(g.dataset.src)grande(g.dataset.src); return; }
+        const b=e.target.closest('[data-pab]'); if(!b) return;
+        if(b.dataset.pab==='rev'){ b.disabled=true; pide(galYt,true).then(r=>{ if(r)toast(r.ab?'Revisado: '+r.portadas.length+' portadas guardadas':'Revisado: ahora no está probando portadas','ok'); else toast('YouTube no respondió. Inténtalo en un momento.','err'); }); }
+        if(b.dataset.pab==='fotos') guardaEnFotos(b.dataset.src,b.dataset.nom);
+        if(b.dataset.pab==='editar'){ const id=galVid; cierra(); openModal(id); }
+        if(b.dataset.pab==='hazA'){ const vids=getPVids(plat), v=vids.find(x=>x.id===galVid), i=+b.dataset.i, it=v&&(v.abPropias||[])[i]; if(!it)return;
+          if(v.cover&&v.cover.type==='image'){ const viejo=v.cover.value; v.cover={type:'image',value:it.src}; v.abPropias[i]={id:it.id,src:viejo}; }
+          else { v.cover={type:'image',value:it.src}; v.abPropias.splice(i,1); if(!v.abPropias.length)delete v.abPropias; }
+          setPVids(plat,vids); try{ render(); }catch(er){} pintaPropiasGal(); toast('Ahora es la portada principal','ok'); }
+      });
+      document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&gal&&gal.classList.contains('on')){ const gr=document.querySelector('.pab-grande'); if(gr)gr.remove(); else cierra(); } });
+      document.body.appendChild(gal);
+    }
+    galVid=vid||''; if(!yt) return;
+    gal.classList.add('on'); pintaGaleria();
+    const i=AB.videos[yt];
+    if(!i||Date.now()-(i.revisado||0)>HORA) pide(yt,false);   // al abrir, si hace rato: se revisa sola
+  }
+  function cierra(){ if(gal)gal.classList.remove('on'); galYt=''; galVid=''; }
+  function grande(src){ const d=document.createElement('div'); d.className='pab-grande'; d.innerHTML='<img src="'+src+'" alt="">'; d.onclick=()=>d.remove(); document.body.appendChild(d); }
+  function guardaEnFotos(src,nom){
+    try{ const rs=getCovResources(); if(rs.some(r=>r.src===src)){ toast('Esa portada ya está en Mis fotos','ok'); return; }
+      rs.push({id:uid(),name:nom||'Portada A/B',src}); saveCovResources(rs); toast('Guardada en Mis fotos','ok'); }catch(e){ toast('No se pudo guardar en Mis fotos','err'); }
+  }
+  function pintaGaleria(){
+    if(!gal||!gal.classList.contains('on')||!galYt) return;
+    const i=AB.videos[galYt], cargando=AB.ahora===galYt;
+    if(!i){ gal.innerHTML='<div class="pab-caja"><div class="pab-cab"><div><div class="pab-k">Prueba A/B</div><h3>Revisando este video…</h3><p>Se pregunta a YouTube como si fueran varias personas distintas: a cada una le toca una portada.</p></div><button class="pab-x" aria-label="Cerrar">✕</button></div></div>'; return; }
+    const n=i.portadas.length, activos=i.portadas.filter(p=>p.enPrueba).length;
+    const principal=(i.titulos[0]||{}).t||'';
+    const cab=n>1?(n+' portadas que ha usado en su prueba'):(i.titulos.length>1?'Está probando '+i.titulos.length+' títulos':'Sin prueba A/B por ahora');
+    gal.innerHTML='<div class="pab-caja"><div class="pab-cab"><div><div class="pab-k">Prueba A/B · YouTube</div><h3>'+esc(cab)+'</h3>'
+      +'<p>'+(n>1?'Cada persona ve solo una. Quedan guardadas aquí aunque el creador las borre'+(activos<n?' (las marcadas «Ya no sale» las quitó o terminó la prueba).':'.'):'Si el creador empieza a probar portadas, aparecerán aquí solas.')+'</p></div>'
+      +'<button class="pab-x" aria-label="Cerrar">✕</button></div>'
+      +'<div class="pab-grid">'+i.portadas.map(p=>{ const nom=nombre(p);
+        return '<figure class="pab-it'+(nom==='Principal'?' principal':'')+'"><button type="button" class="pab-img" data-src="'+p.url+'" aria-label="Ver en grande: '+esc(nom)+'"><img src="'+p.url+'?w=640" alt="" loading="lazy"></button>'
+          +'<figcaption><b>'+esc(nom)+'</b><span class="pab-est '+(p.enPrueba?'on">Se ve ahora':'off">Ya no sale · guardada')+'</span>'
+          +'<small>Vista por primera vez el '+esc(fecha(p.primera))+(p.enPrueba?'':' · la última, el '+esc(fecha(p.ultima)))+(p.ancho&&p.ancho<640?' · copia chica':'')+'</small>'
+          +'<span class="pab-acc"><button type="button" data-pab="fotos" data-src="'+p.url+'" data-nom="'+esc(nom+' · '+(principal||galYt))+'">Guardar en Mis fotos</button></span></figcaption></figure>'; }).join('')+'</div>'
+      +(i.titulos.length>1?'<div class="pab-tits"><h4>Títulos que está probando</h4><ul>'+i.titulos.map(t=>'<li><span>'+esc(t.t)+'</span><span class="pab-est '+(t.enPrueba?'on">Se ve ahora':'off">Ya no sale')+'</span></li>').join('')+'</ul></div>':'')
+      +'<div class="pab-pie"><span>'+(cargando?'Revisando ahora…':'Revisado '+esc(hace(i.revisado||Date.now()))+' · se vuelve a revisar solo cada día.')+'</span>'
+      +'<a href="https://www.youtube.com/watch?v='+galYt+'" target="_blank" rel="noopener">Abrir en YouTube</a>'
+      +'<button type="button" class="pab-rev" data-pab="rev"'+(cargando?' disabled':'')+'>'+(cargando?'Revisando…':'Revisar ahora')+'</button></div></div>';
+  }
+
+  /* ── enganches con la herramienta ── */
+  const rb=renderBoard;
+  renderBoard=function(){ rb.apply(this,arguments); try{ decora(); sincroniza(); }catch(e){} };
+  const om=openModal;
+  openModal=function(){ modalYt=''; om.apply(this,arguments); try{ montaModal(); pintaModal();
+    montaPropias(); const ve=(typeof editId!=='undefined'&&editId)?getPVids(plat).find(x=>x.id===editId):null;
+    abLista=((ve&&ve.abPropias)||[]).map(x=>({id:x.id||uid(),src:x.src})).slice(0,MAX_AB-1); pintaPropias();
+    const c=(typeof curCover==='object'&&curCover)?curCover:null, yt=AB.deImg[imgDe(c)];
+    if(yt&&!AB.videos[yt]) pide(yt,false,true); }catch(e){} };
+  /* «Obtener portada» con un link: además de la portada, se revisa su prueba A/B */
+  pmYtThumb=async function(url){
+    const r=await fetch('/api/planner',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'ytThumb',url:url})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||j.ok===false) throw new Error(j.error||'No se pudo obtener la portada.');
+    AB.ultimo=j.yt||''; window.__pmYtTitulo=j.titulo||''; return j.dataUrl;
+  };
+  const mf=pmModalYtFetch;
+  pmModalYtFetch=async function(){
+    AB.ultimo=''; await mf.apply(this,arguments);
+    const yt=AB.ultimo; if(!yt) return;
+    modalYt=yt; montaModal(); pintaModal();
+    const r=await pide(yt,false);
+    if(r&&r.ab) toast(r.portadas.length>1?'Este video tiene prueba A/B: '+r.portadas.length+' portadas guardadas':'Este video está probando '+r.titulos.length+' títulos','ok');
+  };
+  /* ══ TUS PORTADAS A/B (24 nov 2026) ══
+     Diego: «permíteles a los usuarios cargar pruebas A/B también, si tienen más portadas, no
+     solamente una». En el video: A = su portada de siempre; B y C = las variantes que vaya a
+     probar en YouTube (Test & Compare deja 3). Se guardan EN el video (`abPropias`, lista de
+     {id, src}); las imágenes salen solas a su fila al guardar (aligera/sacaImagenes), como la
+     portada. La tarjeta lleva «A/B · N portadas» y abre la misma galería. */
+  const MAX_AB=3;
+  let abLista=[];
+  let abInput=null;
+  function abSube(i){
+    if(!abInput){ abInput=document.createElement('input'); abInput.type='file'; abInput.accept='image/*'; abInput.style.display='none';
+      document.body.appendChild(abInput);
+      abInput.addEventListener('change',()=>{ const f=abInput.files&&abInput.files[0]; const pos=+abInput.dataset.i; abInput.value=''; if(!f)return;
+        if(f.size>5*1024*1024){ toast('La imagen pesa más de 5 MB','err'); return; }
+        const r=new FileReader(); r.onload=e=>{ const it={id:uid(),src:e.target.result}; if(abLista[pos])abLista[pos]=it; else abLista.push(it); pintaPropias(); }; r.readAsDataURL(f); }); }
+    abInput.dataset.i=String(i); abInput.click();
+  }
+  function pintaPropias(){
+    const caja=document.getElementById('pmAbPropias'); if(!caja) return;
+    const c=(typeof curCover==='object'&&curCover)?curCover:{type:'none'};
+    const hayA=c.type&&c.type!=='none';
+    const casilla=(i)=>{
+      if(i===0) return '<div class="pap-it a"><span class="pap-letra">A</span>'+(hayA?'<div class="pap-cov">'+coverInner(c)+'</div>':'<div class="pap-vacio">Tu portada principal (súbela arriba)</div>')+'</div>';
+      const it=abLista[i-1];
+      if(!it) return (i-1===abLista.length)?'<div class="pap-it"><button type="button" class="pap-mas" data-pap="sube" data-i="'+(i-1)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Agregar portada '+'ABC'[i]+'<small>JPG · PNG · WebP</small></button></div>':'<div class="pap-it"><span class="pap-letra">'+'ABC'[i]+'</span><div class="pap-vacio">Después de la '+'ABC'[i-1]+'</div></div>';
+      return '<div class="pap-it"><span class="pap-letra">'+'ABC'[i]+'</span><img src="'+(typeof pmMini==='function'?pmMini(it.src,480):it.src)+'" alt="Portada '+'ABC'[i]+'">'
+        +'<div class="pap-acc">'
+        +'<button type="button" data-pap="principal" data-i="'+(i-1)+'" aria-label="Hacer principal la portada '+'ABC'[i]+'" title="Hacer principal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg><span>Hacer principal</span></button>'
+        +'<button type="button" data-pap="cambia" data-i="'+(i-1)+'" aria-label="Cambiar la portada '+'ABC'[i]+'" title="Cambiar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9M4 4v5h5M4 13a8 8 0 0 0 14.9 3.9L20 15M20 20v-5h-5"/></svg><span>Cambiar</span></button>'
+        +'<button type="button" class="q" data-pap="quita" data-i="'+(i-1)+'" aria-label="Quitar la portada '+'ABC'[i]+'" title="Quitar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Quitar</span></button></div></div>';
+    };
+    caja.innerHTML='<div class="pap-cab"><b>Prueba A/B</b><span>'+(abLista.length?'Tu prueba lleva '+(abLista.length+1)+' portadas: así las ve tu equipo.':'¿Vas a probar varias portadas en YouTube? Sube aquí las demás (hasta 3).')+'</span></div>'
+      +'<div class="pap-fila">'+[0,1,2].map(casilla).join('')+'</div>';
+  }
+  function montaPropias(){
+    if(document.getElementById('pmAbPropias')) return;
+    const ref=document.getElementById('pmAbModal')||document.querySelector('#tab-info .uz-yt'); if(!ref) return;
+    const d=document.createElement('div'); d.id='pmAbPropias'; ref.parentNode.insertBefore(d,ref.nextSibling);
+    d.addEventListener('click',e=>{ const b=e.target.closest('[data-pap]'); if(!b)return; e.preventDefault(); e.stopPropagation();
+      const i=+b.dataset.i, a=b.dataset.pap;
+      if(a==='sube'||a==='cambia') return abSube(i);
+      if(a==='quita'){ abLista.splice(i,1); pintaPropias(); return; }
+      if(a==='principal'){ const it=abLista[i]; if(!it)return;
+        if(typeof curCover==='object'&&curCover&&curCover.type==='image'){ const viejo=curCover.value; curCover={type:'image',value:it.src}; abLista[i]={id:it.id,src:viejo}; }
+        else { curCover={type:'image',value:it.src}; abLista.splice(i,1); }
+        try{ refreshCoverPreview(); }catch(er){} pintaPropias(); toast('Ahora es tu portada principal','ok'); }
+    });
+  }
+  /* Al guardar el video, su prueba va con él. saveVideo arma el video por dentro: aquí se le
+     pone la lista justo después (setPVids es const y no se puede envolver). */
+  const sv=saveVideo;
+  saveVideo=function(){
+    const id=(typeof editId!=='undefined')?editId:null, lista=abLista.map(x=>({id:x.id,src:x.src}));
+    const antes=new Set(getPVids(plat).map(v=>v.id));
+    sv.apply(this,arguments);
+    const ov=document.getElementById('overlay'); if(ov&&ov.classList.contains('open')) return;   // faltó el título: no se guardó
+    const vids=getPVids(plat), v=id?vids.find(x=>x.id===id):vids.find(x=>!antes.has(x.id));
+    if(!v) return;
+    const prev=JSON.stringify(v.abPropias||[]);
+    if(lista.length) v.abPropias=lista; else delete v.abPropias;
+    if(JSON.stringify(v.abPropias||[])!==prev){ setPVids(plat,vids); try{ render(); }catch(e){} }
+  };
+  /* La galería de TU prueba (desde la tarjeta) */
+  function abrePropias(vid){
+    const v=todos().find(x=>x.id===vid); if(!v) return;
+    if(!gal) abre('','');
+    galYt=''; galVid=vid;
+    gal.classList.add('on'); pintaPropiasGal();
+  }
+  function pintaPropiasGal(){
+    const v=todos().find(x=>x.id===galVid); if(!v||!gal) return;
+    const items=[{letra:'A',cov:v.cover,principal:true}].concat((v.abPropias||[]).map((x,i)=>({letra:'ABC'[i+1],src:x.src,i})));
+    gal.innerHTML='<div class="pab-caja"><div class="pab-cab"><div><div class="pab-k">Tu prueba A/B</div><h3>'+items.length+' portadas para «'+esc(v.title||'Sin título')+'»</h3>'
+      +'<p>La A es la principal. Para cambiar cuál va primero, toca «Hacer principal»; para agregar o quitar, abre el video.</p></div><button class="pab-x" aria-label="Cerrar">✕</button></div>'
+      +'<div class="pab-grid">'+items.map(it=>{
+        const src=it.principal?(it.cov&&it.cov.type==='image'?it.cov.value:''):it.src;
+        const caja=src?'<button type="button" class="pab-img" data-src="'+src+'" aria-label="Ver en grande la portada '+it.letra+'"><img src="'+(typeof pmMini==='function'?pmMini(src,640):src)+'" alt="" loading="lazy"></button>'
+          :'<div class="pab-img">'+coverInner(it.cov)+'</div>';
+        return '<figure class="pab-it'+(it.principal?' principal':'')+'">'+caja+'<figcaption><b>Portada '+it.letra+(it.principal?' · principal':'')+'</b>'
+          +(it.principal?'':'<span class="pab-acc"><button type="button" data-pab="hazA" data-i="'+it.i+'">Hacer principal</button></span>')+'</figcaption></figure>'; }).join('')+'</div>'
+      +'<div class="pab-pie"><span>Se guardan con el video: todo el equipo ve las mismas.</span><button type="button" class="pab-rev" data-pab="editar">Abrir el video</button></div></div>';
+  }
+  let galVid='';
+  /* la A sigue a la portada principal: si se sube o se cambia arriba, se repinta */
+  const rcp=refreshCoverPreview;
+  refreshCoverPreview=function(){ rcp.apply(this,arguments); try{ pintaPropias(); }catch(e){} };
+  window.pmAbAbre=abre;
+  try{ if(document.querySelector('#boardWrap .video-card')){ decora(); sincroniza(); } }catch(e){}
+})();
+</script>
+
 <div id="spyThumbOverlay" onclick="if(event.target===this)spyCloseThumb()">
   <div class="stm-modal">
     <button class="stm-close" onclick="spyCloseThumb()">✕</button>
@@ -5449,5 +6999,7 @@ window.__signOut=async()=>{
 </div>
 
 <div id="covEraseCursor"></div>
+<script src="lab.js"></script>
+<script src="club-select.js"></script>
 </body>
 </html>
