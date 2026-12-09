@@ -657,9 +657,9 @@ h1, h2, h3 {
   background:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px),
-    radial-gradient(ellipse at 50% 0%, rgba(226, 177, 60, 0.16), transparent 70%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--zona, #e2b13c) 18%, transparent), transparent 70%),
     linear-gradient(180deg, #1d2547 0%, #161c38 100%);
-  border-top: 1px solid rgba(226, 177, 60, 0.25);
+  border-top: 1px solid color-mix(in srgb, var(--zona, #e2b13c) 35%, transparent);
   border-radius: 50% 50% 0 0 / 40px 40px 0 0;
 }
 @keyframes plaza-paseo {
@@ -678,13 +678,15 @@ h1, h2, h3 {
   0%, 100% { opacity: 0.14; }
   50% { opacity: 0.28; }
 }
+.plaza-vip { filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.35)); }
 .plaza-paseo { animation: plaza-paseo 10s ease-in-out infinite; }
 .plaza-respira { animation: plaza-respira 2.4s ease-in-out infinite; }
 .plaza-agua { animation: plaza-agua 1.8s ease-in-out infinite; transform-box: fill-box; }
 .plaza-luz { animation: plaza-luz 3s ease-in-out infinite; }
 .plaza-persona:hover .plaza-paseo,
-.plaza-elegida .plaza-paseo { animation-play-state: paused; }
-.plaza-elegida > span:last-child { outline: 2px solid var(--oro); }
+.plaza-elegida .plaza-vip { filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.35)); }
+.plaza-paseo { animation-play-state: paused; }
+.plaza-elegida .plaza-nombre { outline: 2px solid var(--oro); }
 @media (prefers-reduced-motion: reduce) {
   .plaza-paseo, .plaza-respira, .plaza-agua, .plaza-luz { animation: none; }
 }

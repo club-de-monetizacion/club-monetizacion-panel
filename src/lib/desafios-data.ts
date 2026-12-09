@@ -259,6 +259,8 @@ export type FilaTabla = {
   seguidoresOcultos: boolean;
   /** La página más grande de cada red */
   redes: { red: RedSocial; seguidores: number }[];
+  /** En qué redes tiene página. Se ve siempre (sus páginas salen en su ficha); las cifras no. */
+  redesPresentes: RedSocial[];
   insignias: number;
   /** Sus tres insignias de más valor, para lucirlas en la fila */
   destacadas: { tipo: TipoLogro; red: RedSocial | null; umbral: number; formato: FormatoVideo | null }[];
@@ -338,6 +340,7 @@ export async function filasDeLaTabla(
             red,
             seguidores,
           })),
+      redesPresentes: [...new Set(p.cuentas.map((c) => c.red))],
       insignias: lucibles.length,
       destacadas: [...lucibles]
         .sort((a, b) => puntosDe(b.tipo, b.umbral) - puntosDe(a.tipo, a.umbral))

@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, EyeOff, Search, Shirt, Trophy, Users, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Crown, EyeOff, Search, Shirt, Shuffle, Users, X } from "lucide-react";
+import type { RedSocial } from "@prisma/client";
 import type { FilaTabla } from "@/lib/desafios-data";
 import { RED_INFO, abreviar, entero } from "@/lib/desafios";
 import { azarCon } from "@/lib/personaje";
+import { ZONAS, semillaNueva, type Plaza, type Zona } from "@/lib/plaza";
 import { ChipDemo } from "./chip-demo";
 import { ChipNivel } from "./chip-nivel";
 import { Insignia } from "./insignia";
@@ -14,52 +17,60 @@ import { RedIcon } from "./red-icon";
 import { cn } from "@/lib/utils";
 
 const ALTO_FILA = 150;
-const ARRIBA = 190;   // donde empieza el suelo de la plaza, bajo la fuente
+/** Donde empieza la gente: debajo del escenario VIP */
+const ARRIBA = 280;
+
+/** El color de cada plaza: tiñe el suelo, el escenario y las pestañas. */
+const TONO: Record<Zona, string> = {
+  central: "#e2b13c",
+  youtube: "#ef4444",
+  tiktok: "#22d3ee",
+  instagram: "#ec4899",
+  facebook: "#3b82f6",
+};
 
 type Sitio = { fila: FilaTabla; x: number; y: number; paseo: number; retraso: number; giro: boolean };
 
 /**
- * Reparte a la gente por la plaza. Cada quien tiene siempre el mismo sitio (sale de su id),
- * en filas escalonadas para que no se tapen, con un poco de desorden para que parezca gente.
+ * Reparte a la gente por la plaza. Cada quien tiene siempre el mismo sitio dentro de la
+ * muestra (sale de su id), en filas escalonadas para que no se tapen, con un poco de
+ * desorden para que parezca gente.
  */
 function repartir(filas: FilaTabla[], ancho: number): { sitios: Sitio[]; alto: number } {
-  const columnas = Math.max(2, Math.min(Math.floor(ancho / 150), Math.ceil(Math.sqrt(filas.length * 2))));
-  const orden = [...filas].sort((a, b) => azarCon(a.id)() - azarCon(b.id)());
-  const sitios = orden.map((fila, i) => {
+  const columnas = Math.max(2, Math.min(Math.floor(ancho / 130), Math.ceil(Math.sqrt(filas.length * 2.2))));
+  const sitios = filas.map((fila, i) => {
     const r = azarCon(fila.id);
     const f = Math.floor(i / columnas);
     const c = i % columnas;
     // Las filas van escalonadas (un cuarto de hueco a un lado y al otro) para no taparse.
     const desfase = f % 2 === 1 ? 0.25 : -0.25;
-    const enFila = Math.min(columnas, orden.length - f * columnas);
+    const enFila = Math.min(columnas, filas.length - f * columnas);
     // La última fila, si va corta, se centra.
     const margen = (columnas - enFila) / 2;
     const x = ((c + margen + 0.5 + desfase + (r() - 0.5) * 0.3) / columnas) * 100;
     const y = ARRIBA + f * ALTO_FILA + (r() - 0.5) * 30;
     return { fila, x: Math.max(6, Math.min(94, x)), y, paseo: 7 + r() * 8, retraso: -r() * 10, giro: r() > 0.5 };
   });
-  const filasUsadas = Math.ceil(orden.length / columnas);
+  const filasUsadas = Math.max(1, Math.ceil(filas.length / columnas));
   return { sitios, alto: ARRIBA + filasUsadas * ALTO_FILA + 30 };
 }
 
-function Fuente() {
+/** El escenario de la zona VIP: una tarima con cordón, arriba de la plaza. */
+function Escenario({ tono }: { tono: string }) {
   return (
-    <svg viewBox="0 0 220 130" className="absolute top-6 left-1/2 w-[220px] -translate-x-1/2" aria-hidden>
-      <ellipse cx="110" cy="112" rx="104" ry="16" fill="rgba(0,0,0,0.35)" />
-      <path d="M10 92 Q10 80 110 80 Q210 80 210 92 L206 108 Q110 122 14 108Z" fill="#2c3352" />
-      <ellipse cx="110" cy="90" rx="96" ry="12" fill="#3d6fd9" opacity="0.55" />
-      <ellipse cx="110" cy="90" rx="96" ry="12" fill="none" stroke="#e2b13c" strokeWidth="3" />
-      <rect x="100" y="40" width="20" height="50" rx="4" fill="#353d61" />
-      <ellipse cx="110" cy="42" rx="34" ry="7" fill="#353d61" />
-      <ellipse cx="110" cy="40" rx="30" ry="5" fill="#5f8df0" opacity="0.7" />
-      <g className="plaza-agua">
-        <path d="M110 34 Q96 8 80 38" stroke="#9cc0ff" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M110 34 Q124 8 140 38" stroke="#9cc0ff" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M110 34 L110 14" stroke="#cfe0ff" strokeWidth="3" strokeLinecap="round" />
-      </g>
-      <text x="110" y="104" textAnchor="middle" fontSize="8" fontWeight="700" fill="#e2b13c" letterSpacing="2">
-        CLUB
-      </text>
+    <svg viewBox="0 0 640 200" preserveAspectRatio="none" className="absolute top-[56px] left-1/2 h-[200px] w-[min(92%,680px)] -translate-x-1/2" aria-hidden>
+      <ellipse cx="320" cy="188" rx="316" ry="12" fill="rgba(0,0,0,0.35)" />
+      <path d="M20 150 Q20 132 60 130 L580 130 Q620 132 620 150 L612 176 Q320 196 28 176Z" fill="#232a4d" />
+      <path d="M20 150 Q20 132 60 130 L580 130 Q620 132 620 150 Q320 168 20 150Z" fill={tono} opacity="0.28" />
+      <path d="M20 150 Q320 168 620 150" stroke={tono} strokeWidth="3" fill="none" />
+      {/* El cordón y sus postes */}
+      <path d="M40 112 Q180 140 320 112 Q460 140 600 112" stroke="#b83245" strokeWidth="5" fill="none" strokeLinecap="round" />
+      {[40, 320, 600].map((x) => (
+        <g key={x}>
+          <rect x={x - 4} y="108" width="8" height="40" rx="3" fill="#c9a24a" />
+          <circle cx={x} cy="106" r="7" fill="#f2c14e" />
+        </g>
+      ))}
     </svg>
   );
 }
@@ -186,20 +197,32 @@ function Ficha({ fila, mio, base, cerrar }: { fila: FilaTabla; mio: boolean; bas
  * Al pulsar a alguien se abre su ficha corta. Lo que cada quien ocultó ya viene quitado
  * del servidor (`filasDeLaTabla`), así que aquí no hay nada que esconder.
  */
+
+/**
+ * La plaza: una zona (la central o la de una red), con su zona VIP de destacados arriba y
+ * gente al azar paseando abajo. Al pulsar a alguien se abre su ficha corta. Lo que cada quien
+ * ocultó ya viene quitado del servidor (`filasDeLaTabla`), así que aquí no hay nada que esconder.
+ */
 export function PlazaVista({
-  habitantes,
+  plaza,
   mioId,
+  busca = "",
   base = "/desafios",
   puedeEditar = false,
 }: {
-  habitantes: FilaTabla[];
+  plaza: Plaza;
   mioId: string | null;
+  busca?: string;
   base?: string;
   puedeEditar?: boolean;
 }) {
+  const router = useRouter();
   const [elegido, setElegido] = useState<string | null>(null);
-  const [busca, setBusca] = useState("");
   const [ancho, setAncho] = useState(1000);
+  const { zona, vip, gente, total, conteos, esMuestra, coincidencias } = plaza;
+  const info = ZONAS.find((z) => z.id === zona)!;
+  const tono = TONO[zona];
+  const ruta = `${base}/plaza`;
 
   useEffect(() => {
     const medir = () => setAncho(Math.min(window.innerWidth, 1150));
@@ -215,103 +238,191 @@ export function PlazaVista({
     return () => window.removeEventListener("keydown", tecla);
   }, [elegido]);
 
-  const { sitios, alto } = useMemo(() => repartir(habitantes, ancho), [habitantes, ancho]);
-  const filtro = busca.trim().toLowerCase();
-  const coincide = (f: FilaTabla) =>
-    !filtro || f.nombre.toLowerCase().includes(filtro) || (f.nicho ?? "").toLowerCase().includes(filtro);
-  const fila = habitantes.find((h) => h.id === elegido) ?? null;
-  const lider = [...habitantes].sort((a, b) => b.puntos - a.puntos)[0];
+  const { sitios, alto } = useMemo(() => repartir(gente, ancho), [gente, ancho]);
+  const fila = [...vip, ...gente].find((h) => h.id === elegido) ?? null;
+  const hayAlguien = vip.length + gente.length > 0;
+
+  const persona = (f: FilaTabla, tamano: number, extra?: React.ReactNode) => {
+    const mio = f.id === mioId;
+    return (
+      <>
+        {extra}
+        <span className="plaza-respira block transition-transform duration-200 group-hover:-translate-y-2 group-hover:scale-105">
+          <PersonajeSvg personaje={f.personaje} tamano={tamano} />
+        </span>
+        <span
+          className={cn(
+            "plaza-nombre mt-0.5 max-w-[130px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur",
+            mio ? "bg-[var(--oro)] text-[#1a1200]" : "bg-black/50 text-white",
+          )}
+        >
+          {mio ? "Tú" : f.nombre}
+          <span className={cn("ml-1 font-normal", mio ? "text-[#1a1200]/70" : "text-[var(--oro-claro)]")}>· {f.nivel.numero}</span>
+        </span>
+      </>
+    );
+  };
 
   return (
     <div className="animate-fade-in space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="antetitulo">La plaza</p>
-          <h1 className="text-3xl font-bold">Todos los creadores del Club</h1>
+          <h1 className="text-3xl font-bold">{info.nombre}</h1>
           <p className="mt-1 text-sm text-[var(--ink-2)]">
-            Pulsa a cualquiera para ver su nivel, sus páginas y sus insignias.
+            {info.red
+              ? `Creadores con página de ${RED_INFO[info.red].nombre}. Arriba, los más grandes de ${RED_INFO[info.red].nombre}.`
+              : "Todos los creadores del Club. Arriba, los que más puntos llevan."}{" "}
+            Pulsa a cualquiera para ver su ficha.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="chip">
-            <Users className="h-3.5 w-3.5" /> {habitantes.length} {habitantes.length === 1 ? "creador" : "creadores"}
-          </span>
-          {puedeEditar && (
-            <Link href={`${base}/personaje`} className="btn-oro h-9 px-4 text-sm">
-              <Shirt className="h-4 w-4" /> {mioId ? "Mi personaje" : "Crear mi personaje"}
-            </Link>
-          )}
-        </div>
+        {puedeEditar && (
+          <Link href={`${base}/personaje`} className="btn-oro h-9 px-4 text-sm">
+            <Shirt className="h-4 w-4" /> {mioId ? "Mi personaje" : "Crear mi personaje"}
+          </Link>
+        )}
       </header>
 
-      <label className="flex max-w-sm items-center gap-2 rounded-xl border border-[var(--linea)] bg-white/[0.03] px-3 py-2 text-sm focus-within:border-[var(--oro)]/60">
-        <Search className="h-4 w-4 text-[var(--ink-3)]" />
-        <input
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar por nombre o nicho"
-          className="w-full bg-transparent outline-none placeholder:text-[var(--ink-3)]"
-        />
-      </label>
+      {/* Las plazas */}
+      <nav className="flex gap-1.5 overflow-x-auto pb-1">
+        {ZONAS.map((z) => {
+          const activa = z.id === zona;
+          return (
+            <Link
+              key={z.id}
+              href={z.id === "central" ? ruta : `${ruta}?z=${z.id}`}
+              className={cn(
+                "focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition",
+                activa ? "text-white" : "border-[var(--linea)] bg-white/[0.03] text-[var(--ink-2)] hover:text-white",
+              )}
+              style={activa ? { borderColor: TONO[z.id], background: `${TONO[z.id]}22` } : undefined}
+            >
+              {z.red ? <RedIcon red={z.red as RedSocial} className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+              {z.nombre}
+              <span className="rounded-full bg-black/30 px-1.5 text-[11px] tabular-nums text-[var(--ink-3)]">{conteos[z.id]}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
-      {habitantes.length === 0 ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <form action={ruta} className="flex max-w-sm flex-1 items-center gap-2 rounded-xl border border-[var(--linea)] bg-white/[0.03] px-3 py-2 text-sm focus-within:border-[var(--oro)]/60">
+          {zona !== "central" && <input type="hidden" name="z" value={zona} />}
+          <Search className="h-4 w-4 text-[var(--ink-3)]" />
+          <input
+            name="q"
+            defaultValue={busca}
+            placeholder={`Buscar en ${info.nombre.toLowerCase()}`}
+            className="w-full bg-transparent outline-none placeholder:text-[var(--ink-3)]"
+          />
+        </form>
+        {busca ? (
+          <Link href={zona === "central" ? ruta : `${ruta}?z=${zona}`} className="btn-fantasma h-9 px-3 text-sm">
+            <X className="h-4 w-4" /> Quitar búsqueda
+          </Link>
+        ) : (
+          esMuestra && (
+            <button
+              type="button"
+              onClick={() => router.push(`${ruta}?${zona === "central" ? "" : `z=${zona}&`}s=${semillaNueva()}`, { scroll: false })}
+              className="btn-fantasma h-9 px-3 text-sm"
+            >
+              <Shuffle className="h-4 w-4" /> Ver a otros
+            </button>
+          )
+        )}
+        <span className="text-xs text-[var(--ink-3)]">
+          {busca
+            ? `${coincidencias} ${coincidencias === 1 ? "coincide" : "coinciden"}`
+            : esMuestra
+              ? `Paseando ahora: ${gente.length + vip.length} de ${entero(total)}`
+              : `${entero(total)} ${total === 1 ? "creador" : "creadores"}`}
+        </span>
+      </div>
+
+      {!hayAlguien ? (
         <div className="glass-panel rounded-3xl p-10 text-center text-[var(--ink-2)]">
-          La plaza está vacía todavía. {puedeEditar && "Crea tu perfil y sé la primera persona en llegar."}
+          {busca
+            ? "Nadie con ese nombre por aquí."
+            : info.red
+              ? `Todavía no hay nadie con página de ${RED_INFO[info.red].nombre}.`
+              : `La plaza está vacía todavía.${puedeEditar ? " Crea tu perfil y sé la primera persona en llegar." : ""}`}
         </div>
       ) : (
         /* `isolate`: el zIndex de cada persona (su profundidad) se queda dentro de la escena y
            no pasa por encima de la ficha que se abre. */
-        <div className="plaza-escena relative isolate overflow-hidden rounded-3xl border border-[var(--linea)]" style={{ height: alto }}>
-          <div className="plaza-suelo absolute inset-x-0 bottom-0" style={{ top: 120 }} />
-          <Fuente />
-          <Arbol className="top-[70px] left-[3%]" />
-          <Arbol className="top-[80px] right-[4%]" />
-          <Farola className="top-[60px] left-[22%]" />
-          <Farola className="top-[60px] right-[22%]" />
-
-          {lider && lider.puntos > 0 && (
-            <p className="absolute top-4 left-4 z-10 hidden items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-xs text-[var(--oro-claro)] backdrop-blur sm:flex">
-              <Trophy className="h-3.5 w-3.5" /> Va en cabeza: {lider.nombre}
-            </p>
+        <div
+          className="plaza-escena relative isolate overflow-hidden rounded-3xl border border-[var(--linea)]"
+          style={{ height: alto, ["--zona" as string]: tono }}
+        >
+          <div className="plaza-suelo absolute inset-x-0 bottom-0" style={{ top: 150 }} />
+          {info.red && (
+            <RedIcon red={info.red} className="pointer-events-none absolute bottom-6 left-1/2 h-40 w-40 -translate-x-1/2 opacity-[0.06] grayscale-0" />
           )}
+          <Arbol className="top-[90px] left-[2%]" />
+          <Arbol className="top-[100px] right-[3%]" />
+          <Farola className="top-[70px] left-[13%] hidden sm:block" />
+          <Farola className="top-[70px] right-[13%] hidden sm:block" />
 
-          {sitios.map(({ fila: f, x, y, paseo, retraso, giro }) => {
-            const mio = f.id === mioId;
-            const visible = coincide(f);
-            return (
-              <button
-                key={f.id}
-                onClick={() => setElegido(f.id)}
-                className={cn(
-                  "plaza-persona focus-ring group absolute flex -translate-x-1/2 flex-col items-center rounded-2xl transition-opacity",
-                  !visible && "pointer-events-none opacity-15",
-                  elegido === f.id && "plaza-elegida",
-                )}
-                style={{ left: `${x}%`, top: y, zIndex: Math.round(y) }}
-                aria-label={`Ver a ${f.nombre}, nivel ${f.nivel.numero}`}
+          <Escenario tono={tono} />
+          <p
+            className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap text-[#1a1200] shadow-lg"
+            style={{ background: "linear-gradient(90deg, #f2c14e, #e2b13c)" }}
+          >
+            <Crown className="h-3.5 w-3.5" /> Zona VIP · {info.red ? `los más grandes de ${RED_INFO[info.red].nombre}` : "los destacados del Club"}
+          </p>
+          {vip.length === 0 && (
+            <p className="absolute top-[130px] left-1/2 z-10 -translate-x-1/2 text-xs text-[var(--ink-3)]">El escenario espera a su primer destacado.</p>
+          )}
+          {/* Los VIP, en fila sobre el escenario; el primero en el centro */}
+          <div className="absolute top-[62px] left-1/2 z-20 flex w-[min(86%,620px)] -translate-x-1/2 items-end justify-center gap-1 sm:gap-4">
+            {[3, 1, 0, 2, 4]
+              .filter((i) => vip[i])
+              .map((i) => {
+                const f = vip[i];
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => setElegido(f.id)}
+                    className={cn("plaza-vip focus-ring group relative flex flex-col items-center rounded-2xl", elegido === f.id && "plaza-elegida")}
+                    aria-label={`Ver a ${f.nombre}, puesto ${i + 1} de la zona VIP`}
+                  >
+                    {persona(
+                      f,
+                      i === 0 ? 96 : 80,
+                      <span className="absolute -top-1 -right-1 z-10 grid h-6 w-6 place-items-center rounded-full bg-[#f2c14e] text-[11px] font-bold text-[#1a1200] shadow">
+                        {i + 1}
+                      </span>,
+                    )}
+                    {info.red && (
+                      <span className="mt-0.5 text-[10px] font-semibold text-white/80 tabular-nums">
+                        {abreviar(f.redes.find((r) => r.red === info.red)?.seguidores ?? 0)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+          </div>
+
+          {sitios.map(({ fila: f, x, y, paseo, retraso, giro }) => (
+            <button
+              key={f.id}
+              onClick={() => setElegido(f.id)}
+              className={cn(
+                "plaza-persona focus-ring group absolute flex -translate-x-1/2 flex-col items-center rounded-2xl",
+                elegido === f.id && "plaza-elegida",
+              )}
+              style={{ left: `${x}%`, top: y, zIndex: Math.round(y) }}
+              aria-label={`Ver a ${f.nombre}, nivel ${f.nivel.numero}`}
+            >
+              <span
+                className="plaza-paseo flex flex-col items-center"
+                style={{ animationDuration: `${paseo}s`, animationDelay: `${retraso}s`, animationDirection: giro ? "reverse" : "normal" }}
               >
-                <span
-                  className="plaza-paseo block"
-                  style={{ animationDuration: `${paseo}s`, animationDelay: `${retraso}s`, animationDirection: giro ? "reverse" : "normal" }}
-                >
-                  <span className="plaza-respira block transition-transform duration-200 group-hover:-translate-y-2 group-hover:scale-105">
-                    <PersonajeSvg personaje={f.personaje} tamano={88} />
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "mt-0.5 max-w-[130px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur",
-                    mio ? "bg-[var(--oro)] text-[#1a1200]" : "bg-black/45 text-white",
-                  )}
-                >
-                  {mio ? "Tú" : f.nombre}
-                  <span className={cn("ml-1 font-normal", mio ? "text-[#1a1200]/70" : "text-[var(--oro-claro)]")}>
-                    · {f.nivel.numero}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
+                {persona(f, 84)}
+              </span>
+            </button>
+          ))}
         </div>
       )}
 
