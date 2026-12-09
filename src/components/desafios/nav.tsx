@@ -53,13 +53,14 @@ export function DesafiosNav({
 
   return (
     <nav className="secciones-desafios" aria-label="Secciones de Desafíos">
-      <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2">
+      <div className="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 py-2.5">
         {enlaces.map(({ href, texto, Icono, exacto }) => (
           <Link
             key={href}
             href={destino(href)}
+            aria-current={activo(href, exacto) ? "page" : undefined}
             className={cn(
-              "focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition md:text-sm",
+              "focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs whitespace-nowrap transition md:text-sm",
               activo(href, exacto)
                 ? "bg-[var(--oro)]/15 text-[var(--oro-claro)]"
                 : "text-[var(--ink-2)] hover:bg-white/5 hover:text-white",

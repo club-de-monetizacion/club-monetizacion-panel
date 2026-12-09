@@ -1,9 +1,11 @@
+import { UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { perfilDe } from "@/lib/desafios-data";
 import { youtubeDisponible } from "@/lib/youtube";
 import { PaginasManager } from "@/components/desafios/paginas-manager";
 import { PerfilForm } from "@/components/desafios/perfil-form";
+import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
 export const metadata = { title: "Mis páginas" };
 
@@ -15,17 +17,15 @@ export default async function MisPaginas() {
 
   return (
     <div className="animate-fade-in space-y-8">
-      <header>
-        <p className="antetitulo">Mis páginas</p>
-        <h1 className="text-3xl font-bold">Tus redes y tu perfil</h1>
-        <p className="mt-1 max-w-xl text-sm text-[var(--ink-2)]">
-          Anota cuántos seguidores tienes cada vez que quieras: cada avance queda guardado y cuenta
-          para tus insignias.
-          {youtubeDisponible()
-            ? " Los canales de YouTube se pueden leer solos."
-            : " Por ahora las cifras se anotan a mano."}
-        </p>
-      </header>
+      <CabeceraSeccion
+        chip="Mis páginas"
+        Icono={UserRound}
+        titulo={<>Tus redes y <em>tu perfil</em></>}
+        texto={
+          "Anota cuántos seguidores tienes cada vez que quieras: cada avance queda guardado y cuenta para tus insignias." +
+          (youtubeDisponible() ? " Los canales de YouTube se pueden leer solos." : " Por ahora las cifras se anotan a mano.")
+        }
+      />
 
       <PaginasManager cuentas={perfil.cuentas} youtubeAuto={youtubeDisponible()} />
 

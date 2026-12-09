@@ -145,8 +145,10 @@ export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombr
   return (
     <div className="grid gap-6 md:grid-cols-[300px_1fr]">
       <div className="glass-panel plaza-cielo relative flex flex-col items-center justify-end overflow-hidden rounded-3xl px-4 pt-8 pb-5">
-        <div className="plaza-respira">
-          <PersonajeSvg personaje={p} tamano={190} titulo={`Personaje de ${nombre}`} />
+        {/* Un foco de luz detrás y su peana: así se presenta en la plaza */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-28 mx-auto h-48 w-48 rounded-full bg-[var(--oro)]/15 blur-3xl" />
+        <div className="group relative cursor-default">
+          <PersonajeSvg personaje={p} tamano={190} titulo={`Personaje de ${nombre}`} animado="vivo" />
         </div>
         <p className="mt-3 font-[family-name:var(--font-titulos)] text-lg font-semibold">{nombre}</p>
         <div className="mt-4 flex w-full gap-2">

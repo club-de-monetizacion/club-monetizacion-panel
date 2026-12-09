@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Crown, EyeOff, Search, Shirt, Shuffle, Users, X } from "lucide-react";
@@ -9,6 +9,7 @@ import type { FilaTabla } from "@/lib/desafios-data";
 import { RED_INFO, abreviar, entero } from "@/lib/desafios";
 import { azarCon } from "@/lib/personaje";
 import { ZONAS, semillaNueva, type Plaza, type Zona } from "@/lib/plaza";
+import { CabeceraSeccion } from "./cabecera-seccion";
 import { ChipDemo } from "./chip-demo";
 import { ChipNivel } from "./chip-nivel";
 import { Insignia } from "./insignia";
@@ -29,7 +30,7 @@ const TONO: Record<Zona, string> = {
   facebook: "#3b82f6",
 };
 
-type Sitio = { fila: FilaTabla; x: number; y: number; paseo: number; retraso: number; giro: boolean };
+type Sitio = { fila: FilaTabla; x: number; y: number; paseo: number; retraso: number; giro: boolean; paso: number };
 
 /**
  * Reparte a la gente por la plaza. Cada quien tiene siempre el mismo sitio dentro de la
@@ -38,6 +39,7 @@ type Sitio = { fila: FilaTabla; x: number; y: number; paseo: number; retraso: nu
  */
 function repartir(filas: FilaTabla[], ancho: number): { sitios: Sitio[]; alto: number } {
   const columnas = Math.max(2, Math.min(Math.floor(ancho / 130), Math.ceil(Math.sqrt(filas.length * 2.2))));
+  const borde = Math.max(6, Math.min(18, (58 / ancho) * 100));
   const sitios = filas.map((fila, i) => {
     const r = azarCon(fila.id);
     const f = Math.floor(i / columnas);
@@ -49,7 +51,16 @@ function repartir(filas: FilaTabla[], ancho: number): { sitios: Sitio[]; alto: n
     const margen = (columnas - enFila) / 2;
     const x = ((c + margen + 0.5 + desfase + (r() - 0.5) * 0.3) / columnas) * 100;
     const y = ARRIBA + f * ALTO_FILA + (r() - 0.5) * 30;
-    return { fila, x: Math.max(6, Math.min(94, x)), y, paseo: 7 + r() * 8, retraso: -r() * 10, giro: r() > 0.5 };
+    return {
+      fila,
+      // Que la etiqueta con el nombre (≈ 55 px a cada lado) no se salga de la escena
+      x: Math.max(borde, Math.min(100 - borde, x)),
+      y,
+      paseo: 10 + r() * 8,
+      retraso: -r() * 10,
+      giro: r() > 0.5,
+      paso: -r() * 1.1,
+    };
   });
   const filasUsadas = Math.max(1, Math.ceil(filas.length / columnas));
   return { sitios, alto: ARRIBA + filasUsadas * ALTO_FILA + 30 };
@@ -193,12 +204,6 @@ function Ficha({ fila, mio, base, cerrar }: { fila: FilaTabla; mio: boolean; bas
 }
 
 /**
- * La plaza: todos los creadores que salen en la tabla, cada uno con su muñeco, paseando.
- * Al pulsar a alguien se abre su ficha corta. Lo que cada quien ocultó ya viene quitado
- * del servidor (`filasDeLaTabla`), así que aquí no hay nada que esconder.
- */
-
-/**
  * La plaza: una zona (la central o la de una red), con su zona VIP de destacados arriba y
  * gente al azar paseando abajo. Al pulsar a alguien se abre su ficha corta. Lo que cada quien
  * ocultó ya viene quitado del servidor (`filasDeLaTabla`), así que aquí no hay nada que esconder.
@@ -220,16 +225,39 @@ export function PlazaVista({
   const [elegido, setElegido] = useState<string | null>(null);
   const [ancho, setAncho] = useState(1000);
   const { zona, vip, gente, total, conteos, esMuestra, coincidencias } = plaza;
+  const hayAlguien = vip.length + gente.length > 0;
+  const hayEscena = hayAlguien;
   const info = ZONAS.find((z) => z.id === zona)!;
   const tono = TONO[zona];
   const ruta = `${base}/plaza`;
 
+  const escena = useRef<HTMLDivElement>(null);
+  /* El ancho de la propia escena (no de la ventana), medido sin escuchar cada píxel del
+     cambio de tamaño. Y fuera de la pantalla o con la pestaña de fondo, nadie se mueve:
+     `plaza-quieta` pausa todas las animaciones (ahorra batería y procesador). */
   useEffect(() => {
-    const medir = () => setAncho(Math.min(window.innerWidth, 1150));
-    medir();
-    window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
-  }, []);
+    const el = escena.current;
+    if (!el) return;
+    const medir = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width / 40) * 40;
+      setAncho((antes) => (antes === w ? antes : w));
+    });
+    medir.observe(el);
+    setAncho(Math.round(el.getBoundingClientRect().width / 40) * 40);
+    let visible = true;
+    const pon = () => el.classList.toggle("plaza-quieta", !visible || document.hidden);
+    const mira = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      pon();
+    });
+    mira.observe(el);
+    document.addEventListener("visibilitychange", pon);
+    return () => {
+      medir.disconnect();
+      mira.disconnect();
+      document.removeEventListener("visibilitychange", pon);
+    };
+  }, [hayEscena]);
 
   useEffect(() => {
     if (!elegido) return;
@@ -239,20 +267,21 @@ export function PlazaVista({
   }, [elegido]);
 
   const { sitios, alto } = useMemo(() => repartir(gente, ancho), [gente, ancho]);
+  const chico = ancho < 560;
   const fila = [...vip, ...gente].find((h) => h.id === elegido) ?? null;
-  const hayAlguien = vip.length + gente.length > 0;
 
-  const persona = (f: FilaTabla, tamano: number, extra?: React.ReactNode) => {
+  const persona = (f: FilaTabla, tamano: number, modo: "vivo" | "camina", retraso: number, extra?: React.ReactNode, corto = false) => {
     const mio = f.id === mioId;
     return (
       <>
         {extra}
-        <span className="plaza-respira block transition-transform duration-200 group-hover:-translate-y-2 group-hover:scale-105">
-          <PersonajeSvg personaje={f.personaje} tamano={tamano} />
+        <span className="block transition-transform duration-200 group-hover:-translate-y-1.5">
+          <PersonajeSvg personaje={f.personaje} tamano={tamano} animado={modo} retraso={retraso} />
         </span>
         <span
           className={cn(
-            "plaza-nombre mt-0.5 max-w-[130px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur",
+            "plaza-nombre mt-0.5 truncate rounded-full font-semibold backdrop-blur",
+            corto ? "max-w-[66px] px-1.5 py-0.5 text-[10px]" : "max-w-[130px] px-2.5 py-0.5 text-[11px]",
             mio ? "bg-[var(--oro)] text-[#1a1200]" : "bg-black/50 text-white",
           )}
         >
@@ -265,23 +294,33 @@ export function PlazaVista({
 
   return (
     <div className="animate-fade-in space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="antetitulo">La plaza</p>
-          <h1 className="text-3xl font-bold">{info.nombre}</h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)]">
-            {info.red
-              ? `Creadores con página de ${RED_INFO[info.red].nombre}. Arriba, los más grandes de ${RED_INFO[info.red].nombre}.`
-              : "Todos los creadores del Club. Arriba, los que más puntos llevan."}{" "}
-            Pulsa a cualquiera para ver su ficha.
-          </p>
-        </div>
+      <CabeceraSeccion
+        chip="La plaza"
+        Icono={Users}
+        titulo={
+          info.red ? (
+            <>
+              Plaza <em>{RED_INFO[info.red].nombre}</em>
+            </>
+          ) : (
+            <>
+              Plaza <em>central</em>
+            </>
+          )
+        }
+        texto={
+          (info.red
+            ? `Creadores con página de ${RED_INFO[info.red].nombre}. En el escenario, los más grandes de ${RED_INFO[info.red].nombre}.`
+            : "Todos los creadores del Club. En el escenario, los que más puntos llevan.") +
+          " Pulsa a cualquiera para ver su ficha."
+        }
+      >
         {puedeEditar && (
-          <Link href={`${base}/personaje`} className="btn-oro h-9 px-4 text-sm">
+          <Link href={`${base}/personaje`} className="btn-oro h-10 px-5 text-sm">
             <Shirt className="h-4 w-4" /> {mioId ? "Mi personaje" : "Crear mi personaje"}
           </Link>
         )}
-      </header>
+      </CabeceraSeccion>
 
       {/* Las plazas */}
       <nav className="flex gap-1.5 overflow-x-auto pb-1">
@@ -352,6 +391,7 @@ export function PlazaVista({
         /* `isolate`: el zIndex de cada persona (su profundidad) se queda dentro de la escena y
            no pasa por encima de la ficha que se abre. */
         <div
+          ref={escena}
           className="plaza-escena relative isolate overflow-hidden rounded-3xl border border-[var(--linea)]"
           style={{ height: alto, ["--zona" as string]: tono }}
         >
@@ -364,6 +404,9 @@ export function PlazaVista({
           <Farola className="top-[70px] left-[13%] hidden sm:block" />
           <Farola className="top-[70px] right-[13%] hidden sm:block" />
 
+          <div className="plaza-estrellas pointer-events-none absolute inset-x-0 top-0 h-36" />
+          {/* El foco de luz sobre el escenario */}
+          <div className="plaza-foco pointer-events-none absolute top-0 left-1/2 h-[250px] w-[min(84%,600px)] -translate-x-1/2" />
           <Escenario tono={tono} />
           <p
             className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap text-[#1a1200] shadow-lg"
@@ -389,10 +432,14 @@ export function PlazaVista({
                   >
                     {persona(
                       f,
-                      i === 0 ? 96 : 80,
+                      // En el celular, más chicos: si no, los de los lados se salen
+                      chico ? (i === 0 ? 66 : 54) : i === 0 ? 96 : 80,
+                      "vivo",
+                      -i * 0.9,
                       <span className="absolute -top-1 -right-1 z-10 grid h-6 w-6 place-items-center rounded-full bg-[#f2c14e] text-[11px] font-bold text-[#1a1200] shadow">
                         {i + 1}
                       </span>,
+                      chico,
                     )}
                     {info.red && (
                       <span className="mt-0.5 text-[10px] font-semibold text-white/80 tabular-nums">
@@ -404,7 +451,7 @@ export function PlazaVista({
               })}
           </div>
 
-          {sitios.map(({ fila: f, x, y, paseo, retraso, giro }) => (
+          {sitios.map(({ fila: f, x, y, paseo, retraso, giro, paso }) => (
             <button
               key={f.id}
               onClick={() => setElegido(f.id)}
@@ -419,7 +466,7 @@ export function PlazaVista({
                 className="plaza-paseo flex flex-col items-center"
                 style={{ animationDuration: `${paseo}s`, animationDelay: `${retraso}s`, animationDirection: giro ? "reverse" : "normal" }}
               >
-                {persona(f, 84)}
+                {persona(f, chico ? 72 : 84, "camina", paso)}
               </span>
             </button>
           ))}

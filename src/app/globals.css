@@ -673,32 +673,82 @@ h1, h2, h3 {
   border-radius: 50% 50% 0 0 / 40px 40px 0 0;
 }
 @keyframes plaza-paseo {
-  0%, 100% { transform: translateX(-14px); }
-  50% { transform: translateX(14px); }
-}
-@keyframes plaza-respira {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-@keyframes plaza-agua {
-  0%, 100% { opacity: 0.9; transform: translateY(0); }
-  50% { opacity: 0.6; transform: translateY(2px); }
+  0%, 100% { transform: translateX(-26px); }
+  50% { transform: translateX(26px); }
 }
 @keyframes plaza-luz {
   0%, 100% { opacity: 0.14; }
-  50% { opacity: 0.28; }
+  50% { opacity: 0.3; }
 }
-.plaza-vip { filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.35)); }
-.plaza-paseo { animation: plaza-paseo 10s ease-in-out infinite; }
-.plaza-respira { animation: plaza-respira 2.4s ease-in-out infinite; }
-.plaza-agua { animation: plaza-agua 1.8s ease-in-out infinite; transform-box: fill-box; }
+@keyframes plaza-estrella {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.35; }
+}
+.plaza-vip > .pj, .plaza-vip .pj { filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.35)); }
+.plaza-paseo { animation: plaza-paseo 12s ease-in-out infinite; will-change: transform; }
 .plaza-luz { animation: plaza-luz 3s ease-in-out infinite; }
+.plaza-estrellas { animation: plaza-estrella 4s ease-in-out infinite; }
+/* Al pasar por encima o con su ficha abierta, se para (y saluda: ver «EL PERSONAJE») */
 .plaza-persona:hover .plaza-paseo,
-.plaza-elegida .plaza-vip { filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.35)); }
-.plaza-paseo { animation-play-state: paused; }
-.plaza-elegida .plaza-nombre { outline: 2px solid var(--oro); }
+.plaza-persona:focus-visible .plaza-paseo,
+.plaza-elegida .plaza-paseo { animation-play-state: paused; }
+.plaza-elegida .plaza-nombre { outline: 2px solid var(--oro); outline-offset: 1px; }
+.plaza-persona:hover .plaza-nombre, .plaza-vip:hover .plaza-nombre { background: rgba(0, 0, 0, 0.75); }
+/* Fuera de la pantalla, o con la pestaña de fondo, la plaza no anima nada */
+.plaza-quieta, .plaza-quieta * { animation-play-state: paused !important; }
+
+/* ══════════ EL PERSONAJE ══════════
+   Las piezas de `components/desafios/personaje.tsx`. Cada una gira o se mueve desde su
+   articulación (hombro, cadera, cuello), en coordenadas del dibujo (120 × 160).
+   `--pj-r` es el desfase de cada muñeco, para que no vayan todos al compás. */
+.pj .pj-todo, .pj .pj-cabeza, .pj .pj-sombra,
+.pj .pj-brazo-i, .pj .pj-brazo-d, .pj .pj-pierna-i, .pj .pj-pierna-d { transform-box: view-box; }
+.pj .pj-todo { transform-origin: 60px 150px; }
+.pj .pj-cabeza { transform-origin: 60px 86px; }
+.pj .pj-sombra { transform-origin: 60px 154px; }
+.pj .pj-brazo-i { transform-origin: 40px 95px; }
+.pj .pj-brazo-d { transform-origin: 80px 95px; }
+.pj .pj-pierna-i { transform-origin: 50px 131px; }
+.pj .pj-pierna-d { transform-origin: 70px 131px; }
+.pj .pj-ojos { transform-box: fill-box; transform-origin: center; }
+
+/* Vivo: respira, mueve la cabeza y parpadea */
+.pj-vivo .pj-ojos, .pj-camina .pj-ojos { animation: pj-parpadeo 4.8s infinite var(--pj-r, 0s); }
+.pj-vivo .pj-todo { animation: pj-respira 3.4s ease-in-out infinite var(--pj-r, 0s); }
+.pj-vivo .pj-cabeza { animation: pj-mira 7s ease-in-out infinite var(--pj-r, 0s); }
+.pj-vivo .pj-brazo-i { animation: pj-reposo 3.4s ease-in-out infinite var(--pj-r, 0s); }
+.pj-vivo .pj-brazo-d { animation: pj-reposo-d 3.4s ease-in-out infinite var(--pj-r, 0s); }
+
+/* Camina: un paso cada 0,55 s, con rebote, brazos al contrario que las piernas */
+.pj-camina .pj-todo { animation: pj-rebote 0.55s ease-in-out infinite var(--pj-r, 0s); }
+.pj-camina .pj-sombra { animation: pj-sombra 0.55s ease-in-out infinite var(--pj-r, 0s); }
+.pj-camina .pj-cabeza { animation: pj-cabeceo 1.1s ease-in-out infinite var(--pj-r, 0s); }
+.pj-camina .pj-pierna-i { animation: pj-paso 1.1s ease-in-out infinite var(--pj-r, 0s); }
+.pj-camina .pj-pierna-d { animation: pj-paso 1.1s ease-in-out infinite calc(var(--pj-r, 0s) - 0.55s); }
+.pj-camina .pj-brazo-i { animation: pj-balanceo 1.1s ease-in-out infinite calc(var(--pj-r, 0s) - 0.55s); }
+.pj-camina .pj-brazo-d { animation: pj-balanceo-d 1.1s ease-in-out infinite var(--pj-r, 0s); }
+
+/* Al pasar por encima: se queda quieto y saluda */
+.group:hover .pj .pj-brazo-d, .group:focus-visible .pj .pj-brazo-d { animation: pj-saluda 0.8s ease-in-out infinite; }
+.group:hover .pj-camina .pj-todo, .group:hover .pj-camina .pj-sombra,
+.group:hover .pj-camina .pj-pierna-i, .group:hover .pj-camina .pj-pierna-d,
+.group:hover .pj-camina .pj-brazo-i { animation: none; }
+
+@keyframes pj-parpadeo { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes pj-respira { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.2px) scaleY(1.012); } }
+@keyframes pj-mira { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 60% { transform: rotate(2.5deg); } }
+@keyframes pj-reposo { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes pj-reposo-d { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+@keyframes pj-rebote { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes pj-sombra { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.88); opacity: 0.75; } }
+@keyframes pj-cabeceo { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes pj-paso { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-5px); } }
+@keyframes pj-balanceo { 0%, 100% { transform: rotate(12deg); } 50% { transform: rotate(-8deg); } }
+@keyframes pj-balanceo-d { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(8deg); } }
+@keyframes pj-saluda { 0%, 100% { transform: rotate(-158deg); } 50% { transform: rotate(-126deg); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .plaza-paseo, .plaza-respira, .plaza-agua, .plaza-luz { animation: none; }
+  .plaza-paseo, .plaza-luz, .plaza-estrellas, .pj *, .pj { animation: none !important; }
 }
 /* ══════════ NADA DE ZOOM Y NADA DE DOBLE TOQUE ══════════
    Lo mismo que el Club:
@@ -998,3 +1048,74 @@ a, button, [role="button"], [role="menuitem"], input, select, textarea, label {
 .secciones-desafios { position: relative; z-index: 20; border-bottom: 1px solid rgba(120, 150, 200, 0.14); }
 .secciones-desafios > div { scrollbar-width: none; }
 .secciones-desafios > div::-webkit-scrollbar { display: none; }
+
+/* ══════════ DESAFÍOS: LA CABECERA DE CADA SECCIÓN ══════════
+   La de los demás apartados del Club (`.cas-cab` de Casos de éxito), con sus valores.
+   Ver `components/desafios/cabecera-seccion.tsx`. */
+.des-cab {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 24px;
+  border-radius: 22px; padding: 28px 28px 24px;
+  border: 1px solid rgba(120, 150, 200, 0.14);
+  background:
+    radial-gradient(620px 300px at 10% 0%, rgba(36, 104, 255, 0.24), rgba(36, 104, 255, 0) 62%),
+    radial-gradient(520px 280px at 95% 100%, rgba(201, 160, 64, 0.18), rgba(201, 160, 64, 0) 64%),
+    linear-gradient(160deg, #0b1428, #070d1e);
+}
+.des-cab::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0.5; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px); background-size: 4px 4px;
+}
+.des-chip {
+  display: inline-flex; align-items: center; gap: 7px; margin-bottom: 14px;
+  font: 700 11px var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #c9a040;
+  padding: 6px 12px; border-radius: 30px;
+  background: rgba(201, 160, 64, 0.1); border: 1px solid rgba(201, 160, 64, 0.28);
+}
+.des-cab h1 {
+  font-size: clamp(26px, 4.2vw, 38px); font-weight: 900; letter-spacing: -0.03em;
+  line-height: 1.1; margin: 0 0 10px; text-wrap: balance; color: #fff;
+}
+.des-cab h1 em {
+  font-style: normal; background: linear-gradient(96deg, #ffefc2, #e8c060);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.des-cab p { margin: 0; max-width: 640px; font-size: 15px; line-height: 1.65; color: #a8b8d0; text-wrap: pretty; }
+.des-cab-lado { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (max-width: 640px) {
+  .des-cab { padding: 22px 18px 20px; border-radius: 18px; }
+  .des-cab p { font-size: 14px; }
+  .des-cab-lado { width: 100%; }
+  .des-cab-lado > * { flex: 1; }
+}
+/* Las secciones de Desafíos: pastillas como las pestañas del Club */
+.secciones-desafios a { border: 1px solid transparent; }
+.secciones-desafios a[aria-current="page"] {
+  border-color: rgba(201, 160, 64, 0.35);
+  box-shadow: 0 0 18px -8px rgba(201, 160, 64, 0.6);
+}
+/* La tarjeta grande de «Mi camino» y de la ficha de un creador: el fondo de `.des-cab` */
+.des-panel {
+  isolation: isolate;
+  border: 1px solid rgba(120, 150, 200, 0.14);
+  background:
+    radial-gradient(620px 300px at 10% 0%, rgba(36, 104, 255, 0.22), rgba(36, 104, 255, 0) 62%),
+    radial-gradient(520px 280px at 95% 100%, rgba(201, 160, 64, 0.16), rgba(201, 160, 64, 0) 64%),
+    linear-gradient(160deg, #0b1428, #070d1e);
+  box-shadow: 0 18px 50px -24px rgba(0, 0, 0, 0.7);
+}
+/* La plaza: estrellas que titilan y el foco sobre el escenario VIP */
+.plaza-estrellas {
+  background:
+    radial-gradient(circle at 22% 30%, rgba(255, 255, 255, 0.8) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 48% 18%, rgba(255, 255, 255, 0.6) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 77% 34%, rgba(255, 255, 255, 0.7) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 92% 14%, rgba(255, 255, 255, 0.6) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 6% 22%, rgba(255, 255, 255, 0.6) 0 1px, transparent 1.6px);
+}
+.plaza-foco {
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(255, 228, 160, 0.16), rgba(255, 228, 160, 0.02) 85%, transparent);
+  mix-blend-mode: screen;
+}

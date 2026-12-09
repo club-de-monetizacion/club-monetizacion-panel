@@ -12,6 +12,7 @@ import { RedIcon } from "@/components/desafios/red-icon";
 import { VerPrueba } from "@/components/desafios/ver-prueba";
 import { MantenimientoControl } from "@/components/desafios/mantenimiento-control";
 import { estadoMantenimiento } from "@/lib/mantenimiento";
+import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
 export const metadata = { title: "Moderación" };
 
@@ -34,14 +35,12 @@ export default async function Moderacion() {
 
   return (
     <div className="animate-fade-in space-y-8">
-      <header>
-        <p className="antetitulo">Moderación · solo el equipo</p>
-        <h1 className="flex items-center gap-2 text-3xl font-bold"><ShieldCheck className="h-7 w-7 text-[var(--oro)]" /> Revisar Desafíos</h1>
-        <p className="mt-1 max-w-2xl text-sm text-[var(--ink-2)]">
-          Aquí ves quién participa y lo último que se reclamó. Entra al perfil de alguien para quitarle
-          una insignia, corregirle una cifra, ocultarlo de la tabla o dejarle una nota.
-        </p>
-      </header>
+      <CabeceraSeccion
+        chip="Moderación · solo el equipo"
+        Icono={ShieldCheck}
+        titulo={<>Revisar <em>Desafíos</em></>}
+        texto="Aquí ves quién participa y lo último que se reclamó. Entra al perfil de alguien para quitarle una insignia, corregirle una cifra, ocultarlo de la tabla o dejarle una nota."
+      />
 
       <MantenimientoControl estado={mantenimiento} />
 

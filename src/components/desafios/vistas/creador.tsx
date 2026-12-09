@@ -65,7 +65,7 @@ export function CreadorVista({
         </p>
       )}
 
-      <section className="glass-panel relative overflow-hidden rounded-3xl p-5 md:p-7">
+      <section className="des-panel relative overflow-hidden rounded-[22px] p-5 md:p-7">
         <div className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[var(--azul-vivo)]/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
           <AnilloNivel numero={nivel.numero}>
@@ -88,7 +88,7 @@ export function CreadorVista({
             </div>
           </div>
           <div className="hidden shrink-0 md:block" title="Su personaje de la plaza">
-            <PersonajeSvg personaje={perfil.personaje} tamano={96} titulo={`Personaje de ${perfil.nombre}`} />
+            <PersonajeSvg personaje={perfil.personaje} tamano={96} titulo={`Personaje de ${perfil.nombre}`} animado="vivo" />
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:w-64">
             <Dato valor={entero(ganadas.length)} etiqueta="Insignias" />

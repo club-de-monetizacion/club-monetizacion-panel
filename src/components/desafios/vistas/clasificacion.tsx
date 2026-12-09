@@ -8,6 +8,7 @@ import { AnilloNivel, ChipNivel } from "@/components/desafios/chip-nivel";
 import { Insignia } from "@/components/desafios/insignia";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { cn } from "@/lib/utils";
+import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
 
 export const PESTANAS: { id: Orden; texto: string; Icono: typeof Trophy; unidad: string }[] = [
@@ -45,13 +46,12 @@ export function ClasificacionVista({
 
   return (
     <div className="animate-fade-in space-y-6">
-      <header>
-        <p className="antetitulo">Clasificación</p>
-        <h1 className="text-3xl font-bold">Los creadores destacados del Club</h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Entra a cualquier perfil para ver sus páginas, su avance y sus insignias.
-        </p>
-      </header>
+      <CabeceraSeccion
+        chip="Clasificación"
+        Icono={Trophy}
+        titulo={<>Los creadores <em>destacados</em> del Club</>}
+        texto="Entra a cualquier perfil para ver sus páginas, su avance y sus insignias."
+      />
 
       <nav className="flex gap-1 rounded-xl border border-[var(--linea)] bg-white/[0.03] p-1 sm:w-fit">
         {PESTANAS.map(({ id, texto, Icono }) => (

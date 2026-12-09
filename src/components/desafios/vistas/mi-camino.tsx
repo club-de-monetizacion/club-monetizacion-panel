@@ -58,7 +58,7 @@ export function MiCaminoVista({
   return (
     <div className="animate-fade-in space-y-6">
       {/* Cabecera: quién eres, en qué nivel vas y la frase del día */}
-      <section className="glass-panel relative overflow-hidden rounded-3xl p-5 md:p-7">
+      <section className="des-panel relative overflow-hidden rounded-[22px] p-5 md:p-7">
         <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[var(--oro)]/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
           <AnilloNivel numero={nivel.numero}>
@@ -88,8 +88,8 @@ export function MiCaminoVista({
             className="group hidden shrink-0 flex-col items-center md:flex"
             title={soloLectura ? "Ver la plaza" : "Cambiar mi personaje"}
           >
-            <span className="plaza-respira block transition-transform group-hover:-translate-y-1">
-              <PersonajeSvg personaje={perfil.personaje} tamano={84} />
+            <span className="block transition-transform group-hover:-translate-y-1">
+              <PersonajeSvg personaje={perfil.personaje} tamano={84} animado="vivo" />
             </span>
             <span className="text-[11px] text-[var(--ink-3)] group-hover:text-[var(--oro-claro)]">
               {soloLectura ? "Ver la plaza" : perfil.personajePropio ? "Mi personaje" : "Crea tu personaje"}

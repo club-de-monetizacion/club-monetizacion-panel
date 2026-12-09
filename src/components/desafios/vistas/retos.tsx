@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Monitor, Smartphone, Trophy } from "lucide-react";
+import { Monitor, Smartphone, Target, Trophy } from "lucide-react";
 import type { LogroVista, PerfilVista } from "@/lib/desafios-data";
 import {
   ESCALERA_AUDIENCIA,
@@ -31,6 +31,7 @@ import { RedIcon } from "@/components/desafios/red-icon";
 import { ReclamarBoton, ReclamarVideoBoton, RetirarBoton } from "@/components/desafios/reclamar-video";
 import { VerPrueba } from "@/components/desafios/ver-prueba";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
+import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
 /** Todos los retos de una persona. Lo usan la pantalla real y la demostración pública. */
 export function RetosVista({
@@ -58,23 +59,20 @@ export function RetosVista({
 
   return (
     <div className="animate-fade-in space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="antetitulo">Todos los retos</p>
-          <h1 className="text-3xl font-bold">Tu colección de insignias</h1>
-          <p className="mt-1 max-w-xl text-sm text-[var(--ink-2)]">
-            Los seguidores y los ingresos se desbloquean solos cuando anotas tus avances. Los
-            videos y la monetización los reclamas tú, con tu prueba.
-          </p>
-        </div>
-        <div className="glass-panel w-full rounded-2xl p-4 sm:w-72">
+      <CabeceraSeccion
+        chip="Retos"
+        Icono={Target}
+        titulo={<>Tu colección de <em>insignias</em></>}
+        texto="Los seguidores y los ingresos se desbloquean solos cuando anotas tus avances. Los videos y la monetización los reclamas tú, con tu prueba."
+      >
+        <div className="w-full rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:w-72">
           <div className="flex items-baseline justify-between">
             <p className="flex items-center gap-1.5 text-sm font-semibold"><Trophy className="h-4 w-4 text-[var(--oro)]" /> {ganadas} de {totalEscalones}</p>
             <p className="text-xs text-[var(--ink-3)]">{entero(perfil.puntos)} pts</p>
           </div>
           <Barra valor={ganadas / totalEscalones} className="mt-2" />
         </div>
-      </header>
+      </CabeceraSeccion>
 
       {/* Lo primero: que el contenido empiece a pagar */}
       <Seccion titulo="Monetización" nota="Tu primer gran hito: activarla en cualquier plataforma que la ofrezca (YouTube, TikTok, Facebook…).">

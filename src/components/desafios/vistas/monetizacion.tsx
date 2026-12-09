@@ -17,6 +17,7 @@ import { Insignia } from "@/components/desafios/insignia";
 import { PrivacidadSwitch } from "@/components/desafios/privacidad-switch";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { ReclamarBoton } from "@/components/desafios/reclamar-video";
+import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
 /** Monetización: activarla y cuánto se gana. Lo usan la pantalla real y la demostración pública. */
 export function MonetizacionVista({
@@ -42,14 +43,12 @@ export function MonetizacionVista({
 
   return (
     <div className="animate-fade-in space-y-6">
-      <header>
-        <p className="antetitulo">Monetización</p>
-        <h1 className="text-3xl font-bold">Que tu contenido te pague</h1>
-        <p className="mt-1 max-w-xl text-sm text-[var(--ink-2)]">
-          Activar la monetización es el primer gran hito. Después, anota cuánto vas ganando y sube
-          por la escalera, del primer dólar al millón.
-        </p>
-      </header>
+      <CabeceraSeccion
+        chip="Monetización"
+        Icono={Wallet}
+        titulo={<>Que tu contenido <em>te pague</em></>}
+        texto="Activar la monetización es el primer gran hito. Después, anota cuánto vas ganando y sube por la escalera, del primer dólar al millón."
+      />
 
       {/* Paso 1: activarla */}
       <section className="glass-panel relative overflow-hidden rounded-2xl p-5">
