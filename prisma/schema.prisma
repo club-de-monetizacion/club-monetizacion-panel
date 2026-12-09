@@ -717,3 +717,13 @@ model IngresoCreador {
   @@unique([perfilId, red, mes])
   @@index([perfilId, mes])
 }
+
+/// Ajustes que el equipo cambia desde la pantalla, sin desplegar. Hoy solo uno:
+/// `desafios.mantenimiento` (ver `lib/mantenimiento.ts`).
+model AjusteApp {
+  clave          String   @id
+  valor          Json
+  /// Quién lo cambió por última vez (nombre o correo)
+  actualizadoPor String?
+  updatedAt      DateTime @updatedAt
+}

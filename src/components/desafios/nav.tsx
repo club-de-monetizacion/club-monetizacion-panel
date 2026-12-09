@@ -95,7 +95,7 @@ export function DesafiosNav({
             </Link>
           </span>
         )}
-        <span className="chip chip-oro whitespace-nowrap">{demo ? "Demo" : "Borrador"}</span>
+        {demo && <span className="chip chip-oro whitespace-nowrap">Demo</span>}
         {!demo && usuario && (
           <>
             <Avatar src={usuario.foto} name={usuario.nombre} email={usuario.correo} size={32} />

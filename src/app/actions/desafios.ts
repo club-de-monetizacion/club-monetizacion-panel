@@ -22,6 +22,7 @@ import {
 } from "@/lib/desafios";
 import { leerCanalYoutube } from "@/lib/youtube";
 import { personajeSchema } from "@/lib/personaje";
+import { CLAVE_MANTENIMIENTO, estadoMantenimiento } from "@/lib/mantenimiento";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 
 /**
@@ -113,6 +114,10 @@ async function concederAlcanzados(perfilId: string): Promise<LogroNuevo[]> {
 
 async function miPerfil() {
   const session = await requireSession();
+  // En mantenimiento solo el equipo escribe: nadie anota cifras mientras se hacen cambios.
+  if (session.user.role !== "ADMIN" && (await estadoMantenimiento()).activo) {
+    throw new Error("Desafíos está en mantenimiento. Vuelve a intentarlo en un rato.");
+  }
   const perfil = await prisma.perfilCreador.findUnique({
     where: { userId: session.user.id },
   });
@@ -674,6 +679,33 @@ export async function borrarIngreso(ingresoId: string): Promise<Resultado> {
 export async function quitarIngresoComoEquipo(ingresoId: string): Promise<Resultado> {
   await requireAdmin();
   await prisma.ingresoCreador.delete({ where: { id: ingresoId } }).catch(() => null);
+  refrescar();
+  return { success: true };
+}
+
+/* ── Modo mantenimiento (solo el equipo) ───────────────────────────────────── */
+
+const mantenimientoSchema = z.object({
+  activo: z.boolean(),
+  mensaje: z.string().trim().max(280, "El aviso admite 280 caracteres").optional(),
+});
+
+/** Pone o quita Desafíos en mantenimiento. Mientras está puesto, solo el equipo entra. */
+export async function cambiarMantenimiento(entrada: z.input<typeof mantenimientoSchema>): Promise<Resultado> {
+  const { user } = await requireAdmin();
+  const datos = mantenimientoSchema.safeParse(entrada);
+  if (!datos.success) return { error: primerError(datos.error) };
+  const valor = {
+    activo: datos.data.activo,
+    mensaje: datos.data.mensaje || null,
+    desde: datos.data.activo ? new Date().toISOString() : null,
+  };
+  const por = user.name ?? user.email ?? null;
+  await prisma.ajusteApp.upsert({
+    where: { clave: CLAVE_MANTENIMIENTO },
+    update: { valor, actualizadoPor: por },
+    create: { clave: CLAVE_MANTENIMIENTO, valor, actualizadoPor: por },
+  });
   refrescar();
   return { success: true };
 }

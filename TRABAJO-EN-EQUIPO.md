@@ -245,14 +245,13 @@ Reglas de esto:
 **No es urgente**: primero la captura rápida. Si al mirarlo ves un problema con este
 diseño, dilo antes de programarlo.
 
-## Desafíos: el juego de los creadores  🚧 borrador, rama `desafios`
+## Desafíos: el juego de los creadores  ✅ publicado (v1.14, 9 dic 2026)
 
-**Hecho el 7 oct 2026, sin fusionar.** Un apartado donde cada creador del Club da de alta
+**Hecho el 7 oct 2026; publicado en `main` el 9 dic 2026 (v1.14).** Un apartado donde cada creador del Club da de alta
 sus páginas (Instagram, TikTok, YouTube, Facebook), anota sus seguidores, gana insignias
 por escalones y compite en una tabla clasificatoria. Pensado para vivir en un subdominio
 propio (`desafios.…`) cuando Diego apruebe el DNS; mientras tanto es `/desafios`, con su
-propia cabecera (no la barra del equipo) y un enlace «Borrador» en el menú, **solo para
-administradores**.
+propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de mando.
 
 - **Qué hay:** `/desafios` (Mi camino: nivel, próximas metas, primeros pasos), `/retos`
   (todas las insignias), `/clasificacion` (puntos, audiencia, crecimiento a 30 días),
@@ -291,36 +290,31 @@ administradores**.
   los datos del navegador de otra persona. Las insignias normales se ven siempre; las de
   dinero se ocultan con los ingresos. La dueña y el equipo (ADMIN) lo ven todo. Los puntos y
   el nivel cuentan todo, para no cambiar según quién mire.
-- **Demo pública, sin cuenta (`/demo`):** la misma interfaz en solo lectura, con los perfiles
-  de demostración, para que cualquiera con el enlace vea cómo funciona (se elige con quién
-  mirarlo: empezando, intermedio, monetizando, grande). **Es la única parte de Desafíos que se
-  abre sin sesión**, y toca `authorized` en `src/auth.ts` con una sola línea (permitir `/demo`),
-  igual que ya se permite `/api/pendientes/`. Es segura por construcción: cada consulta de
-  `lib/desafios-data.ts` bajo «La demostración pública» lleva `esDemo = true` en el `where`, no
-  hay ninguna acción que escriba, y un perfil real por `/demo/creador/…` da 404. Si se borran los
-  perfiles de mentira, `/demo` queda vacía. Las pantallas viven en `components/desafios/vistas/`
-  y las comparten la versión real y la demo. **Al publicar de verdad, decidir si `/demo` se queda
-  o se quita** (borrar la carpeta `src/app/demo` y la línea de `src/auth.ts`).
+- **La demo pública (`/demo`) y los 4 perfiles inventados se quitaron al publicar** (9 dic
+  2026, decisión de César, con respaldo antes). `scripts/desafios-demo.mjs` sigue ahí por si
+  hiciera falta volver a enseñarlo: crea perfiles con `esDemo = true` y `--quitar` los borra.
 - **Personajes y la plaza (8 dic 2026):** cada perfil tiene un muñeco propio (cara, pelo, ojos,
   boca, ropa, accesorio y colores; diseño del Club, `lib/personaje.ts` y
   `components/desafios/personaje.tsx`), guardado en `PerfilCreador.personaje` (JSON; vacío = uno
   al azar sacado de su id). Se edita en `/desafios/personaje`. `/desafios/plaza` enseña a todos los
   de la tabla paseando; al pulsar a alguien sale su ficha corta, con lo mismo oculto que en la
-  clasificación (`filasDeLaTabla`). `/demo/plaza` es la de los perfiles inventados.
+  clasificación (`filasDeLaTabla`).
+- **Plazas por red (8 dic 2026):** central, YouTube, TikTok, Instagram y Facebook (`?z=`), cada
+  una con su **zona VIP** (los 5 de más puntos, o de más seguidores en esa red; quien oculta sus
+  cifras no sube al VIP de una red) y **entre 8 y 22 personas al azar** cada visita (`?s=` es la
+  semilla; «Ver a otros» la cambia). La lógica es pura, en `lib/plaza.ts`.
+- **Modo mantenimiento (9 dic 2026):** un administrador lo pone o lo quita en **Moderación**,
+  con un aviso opcional. Mientras está puesto, quien no es ADMIN ve «Estamos haciendo mejoras»
+  en vez de Desafíos y sus acciones que escriben se rechazan (`miPerfil` en
+  `actions/desafios.ts`); el equipo sigue entrando con una franja que lo recuerda. Se guarda en
+  la tabla `AjusteApp` (clave `desafios.mantenimiento`, `lib/mantenimiento.ts`). Si la tabla no
+  contesta, Desafíos queda abierto.
 - **Quién entra (decidido por César, 8 dic 2026):** «solo admins y cuentas verificadas». Desafíos
   ya no es solo del ADMIN: sale en el menú, con icono de mando, para **toda cuenta que entra** (todas
   las valida el panel del Club). Moderar sigue siendo solo del ADMIN. No se abrió ningún login nuevo.
-- **⚠ PERFILES DE DEMOSTRACIÓN, A BORRAR ANTES DE PUBLICAR.** Para enseñarle Desafíos a Diego
-  hay 4 creadores **inventados** (Camila Ortega, Andrés Paredes, Mateo Quintero y Sofía Lara)
-  con páginas y cifras que no existen, de 1 semana, 3 meses y 6 meses de historia. Llevan la
-  marca «Demo» y un aviso en su perfil. No tienen usuario, así que no salen en la lista del
-  equipo. Para quitarlos: `node scripts/desafios-demo.mjs --quitar` (solo borra filas con
-  `esDemo = true`; nunca toca un perfil real). Para volver a crearlos: el mismo script sin
-  opciones. **Antes de abrir Desafíos a los creadores, o de dejarlo sin el aviso de borrador,
-  corre `--quitar`.**
 - **Tablas nuevas, nada tocado:** `PerfilCreador`, `CuentaSocial`, `AvanceCuenta`,
   `LogroCreador`, `IngresoCreador` y cuatro enums (más la columna `personaje`, añadida a
-  producción el 8 dic 2026 con respaldo previo). Verificado con `prisma migrate diff` contra el esquema de
+  producción el 8 dic 2026, y la tabla `AjusteApp` el 9 dic 2026, las dos con respaldo previo). Verificado con `prisma migrate diff` contra el esquema de
   `main`: solo `CREATE TYPE`, `CREATE TABLE`, índices y claves foráneas; **ningún `ALTER` ni
   `DROP` sobre tablas existentes**. Aun así, regla 2: respaldo (`scripts/respaldar-db.mjs`)
   y aviso antes del `db push` contra producción.

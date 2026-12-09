@@ -131,10 +131,6 @@ const nextAuth = NextAuth({
          fuera del `matcher`; esto es por si algún día se amplía.) */
       if (ruta.startsWith("/api/")) return true;
 
-      /* La demostración pública de Desafíos: solo lectura y solo con perfiles inventados
-         (`esDemo`, ver `lib/desafios-data.ts`). No lleva sesión ni deja escribir nada. */
-      if (ruta === "/demo" || ruta.startsWith("/demo/")) return true;
-
       const enLaPuerta = ruta.startsWith("/login");
       const valor = request.cookies.get(GALLETA)?.value ?? "";
 

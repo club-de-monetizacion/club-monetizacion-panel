@@ -10,6 +10,8 @@ import { ChipDemo } from "@/components/desafios/chip-demo";
 import { ChipNivel } from "@/components/desafios/chip-nivel";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { VerPrueba } from "@/components/desafios/ver-prueba";
+import { MantenimientoControl } from "@/components/desafios/mantenimiento-control";
+import { estadoMantenimiento } from "@/lib/mantenimiento";
 
 export const metadata = { title: "Moderación" };
 
@@ -22,7 +24,11 @@ export default async function Moderacion() {
   if (!session?.user) redirect("/login");
   if (session.user.role !== "ADMIN") redirect("/desafios");
 
-  const [filas, reclamos] = await Promise.all([filasDeLaTabla(true, true), reclamosRecientes()]);
+  const [filas, reclamos, mantenimiento] = await Promise.all([
+    filasDeLaTabla(true, true),
+    reclamosRecientes(),
+    estadoMantenimiento(),
+  ]);
   const personas = ordenar(filas, "puntos");
   const sinPrueba = reclamos.filter((r) => !r.enlace && !r.captura).length;
 
@@ -36,6 +42,8 @@ export default async function Moderacion() {
           una insignia, corregirle una cifra, ocultarlo de la tabla o dejarle una nota.
         </p>
       </header>
+
+      <MantenimientoControl estado={mantenimiento} />
 
       <section>
         <h2 className="text-lg font-semibold">Reclamado en los últimos 14 días</h2>
