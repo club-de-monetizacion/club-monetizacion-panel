@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { perfilDe } from "@/lib/desafios-data";
 import { youtubeDisponible } from "@/lib/youtube";
 import { PaginasManager } from "@/components/desafios/paginas-manager";
@@ -9,7 +9,7 @@ export const metadata = { title: "Mis páginas" };
 
 export default async function MisPaginas() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
   const perfil = await perfilDe(session.user.id);
   if (!perfil) redirect("/desafios");
 

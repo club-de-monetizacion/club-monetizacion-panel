@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { prisma } from "@/lib/prisma";
 import { filasDeLaTabla, type Orden } from "@/lib/desafios-data";
 import { ClasificacionVista, PESTANAS } from "@/components/desafios/vistas/clasificacion";
@@ -12,7 +12,7 @@ export default async function Clasificacion({
   searchParams: Promise<{ t?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
 
   const { t } = await searchParams;
   const orden: Orden = PESTANAS.some((p) => p.id === t) ? (t as Orden) : "puntos";

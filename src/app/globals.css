@@ -885,3 +885,116 @@ a, button, [role="button"], [role="menuitem"], input, select, textarea, label {
   animation: ccBarra 1.15s ease-in-out infinite;
 }
 @keyframes ccBarra { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
+
+/* ══════════ DESAFÍOS: LA CABECERA DEL CLUB ══════════
+   Desafíos vive en clubdemonetizacion.com/desafios y lleva la cabecera de esa web
+   (`components/desafios/cabecera-club.tsx`). Copia de `club-ui.css` del Club (header,
+   .hd, .brand, .club-cuenta y .club-menu), con sus valores. ⚠️ Si cambia allá, cambia aquí. */
+.cabecera-club {
+  position: sticky; top: 0; z-index: 60;
+  background: linear-gradient(180deg, rgba(7, 12, 30, 0.92), rgba(5, 9, 26, 0.86));
+  backdrop-filter: blur(22px) saturate(1.25); -webkit-backdrop-filter: blur(22px) saturate(1.25);
+  border-bottom: 1px solid rgba(140, 175, 235, 0.22);
+  box-shadow: 0 12px 40px -22px rgba(36, 104, 255, 0.55);
+}
+.cabecera-club .hd {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 10px;
+  padding: 10px 20px; max-width: 1560px; margin: 0 auto; overflow: visible;
+}
+.cabecera-club .brand {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 2px;
+  border-radius: 12px; text-decoration: none; color: #fff; transition: transform 0.16s, opacity 0.2s;
+}
+.cabecera-club .brand:hover { transform: scale(1.03); }
+.cabecera-club .brand:active { transform: scale(0.97); }
+.cabecera-club .brand img {
+  height: 32px; width: auto; object-fit: contain; flex: none;
+  filter: drop-shadow(0 0 12px rgba(201, 160, 64, 0.45));
+}
+.cabecera-club .brand b {
+  font-family: var(--font-orbitron), "Orbitron", sans-serif; font-weight: 700;
+  font-size: 12.5px; letter-spacing: 0.16em; line-height: 1.15;
+}
+.cabecera-club .brand b i {
+  display: block; font-style: normal; font-family: var(--font-inter), "Inter", sans-serif;
+  font-size: 9px; letter-spacing: 0.2em; color: #c9a040; font-weight: 500;
+}
+.cabecera-club .club-cuenta {
+  position: relative; flex-shrink: 0; margin-left: auto; display: flex; align-items: center; gap: 12px;
+}
+.cabecera-club .club-cuenta > [data-club-campana] { display: inline-flex; align-items: center; flex: none; line-height: 0; }
+.cabecera-club .club-cuenta > [data-club-campana]:empty { display: none; }
+.cabecera-club .club-cuenta > button {
+  display: block; position: relative; width: 46px; height: 46px; padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: none; box-shadow: none; outline: 0; line-height: 0;
+  cursor: pointer; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation; transition: transform 0.15s;
+}
+@media (hover: hover) { .cabecera-club .club-cuenta > button:hover { transform: translateY(-1px); } }
+.cabecera-club .club-cuenta > button:focus-visible { outline: 2px solid rgba(201, 160, 64, 0.55); outline-offset: 3px; }
+.cabecera-club .club-cuenta > button img,
+.cabecera-club .club-cuenta > button .ini {
+  width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: center; display: block;
+}
+.cabecera-club .club-cuenta > button .ini,
+.cabecera-club .club-menu .quien > .ini {
+  display: grid; place-items: center; font-weight: 800; color: #1a1200; line-height: 1;
+  background: linear-gradient(135deg, #ffd97d, #c9a040);
+}
+.cabecera-club .club-cuenta > button .ini { font-size: 16px; }
+.cabecera-club .club-cuenta > button::after {
+  content: ""; position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px;
+  border-radius: 50%; background: #10b981; border: 2.5px solid #05091a; box-sizing: border-box;
+}
+.cabecera-club .club-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 300; width: 232px;
+  padding: 7px; border-radius: 16px; opacity: 0; visibility: hidden; transform: translateY(-6px);
+  background: linear-gradient(170deg, #0e1a33, #080f22);
+  border: 1px solid rgba(140, 175, 235, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+.cabecera-club .club-cuenta.abierto .club-menu { opacity: 1; visibility: visible; transform: none; }
+.cabecera-club .club-menu .quien { display: flex; align-items: center; gap: 10px; padding: 10px 11px 12px; }
+.cabecera-club .club-menu .quien > img,
+.cabecera-club .club-menu .quien > .ini {
+  width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; font-size: 14px;
+}
+.cabecera-club .club-menu .quien > div { min-width: 0; flex: 1; }
+.cabecera-club .club-menu .quien > div > b {
+  display: block; font-size: 13.5px; font-weight: 700; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cabecera-club .club-menu .quien > div > span {
+  display: block; margin-top: 2px; font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  font-size: 9px; letter-spacing: 0.17em; text-transform: uppercase; color: #c9a040;
+}
+.cabecera-club .club-menu hr { border: 0; border-top: 1px solid rgba(120, 150, 200, 0.14); margin: 3px 8px; }
+.cabecera-club .club-menu a,
+.cabecera-club .club-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 11px; border-radius: 11px;
+  cursor: pointer; text-decoration: none; text-align: left; font-size: 13.5px; font-weight: 500;
+  color: #a8b8d0; background: none; border: 0; transition: background 0.15s, color 0.15s;
+}
+.cabecera-club .club-menu a:hover,
+.cabecera-club .club-menu button:hover { background: rgba(255, 255, 255, 0.055); color: #fff; }
+.cabecera-club .club-menu svg {
+  width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.cabecera-club .club-menu .fuera { color: #ff9a9d; }
+.cabecera-club .club-menu .fuera:hover { background: rgba(229, 72, 77, 0.12); color: #ffc7c9; }
+@media (max-width: 760px) {
+  .cabecera-club .club-menu { width: 216px; }
+  .cabecera-club .club-cuenta { gap: 10px; }
+  .cabecera-club .club-cuenta > button,
+  .cabecera-club .club-cuenta > button img,
+  .cabecera-club .club-cuenta > button .ini { width: 44px; height: 44px; }
+  .cabecera-club .hd > .brand { min-width: 0; flex-shrink: 1; }
+  .cabecera-club .hd > .brand b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 520px) { .cabecera-club .hd > .brand b { display: none; } }
+/* Las secciones de Desafíos, bajo la cabecera */
+.secciones-desafios { position: relative; z-index: 20; border-bottom: 1px solid rgba(120, 150, 200, 0.14); }
+.secciones-desafios > div { scrollbar-width: none; }
+.secciones-desafios > div::-webkit-scrollbar { display: none; }

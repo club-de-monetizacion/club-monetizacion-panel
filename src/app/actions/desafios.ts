@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireSesionDesafios } from "@/lib/auth-helpers";
+import { requireAdminDesafios as requireAdmin, requireSesionDesafios } from "@/lib/auth-helpers";
 import {
   RED_INFO,
   REDES,

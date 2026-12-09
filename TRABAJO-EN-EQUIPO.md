@@ -309,14 +309,19 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
   `actions/desafios.ts`); el equipo sigue entrando con una franja que lo recuerda. Se guarda en
   la tabla `AjusteApp` (clave `desafios.mantenimiento`, `lib/mantenimiento.ts`). Si la tabla no
   contesta, Desafíos queda abierto.
-- **Quién entra (César, 9 dic 2026):** «admins y cuentas verificadas». Desafíos **no está en el
-  menú de Tareas**: se abre desde su tarjeta en la portada del Club (`webs/club/index.html`,
-  `solo-verificada`), que ven el equipo y las cuentas con la palomita. En Tareas, el Club manda
-  `verificada` en `yo` y `papelEnTareas` da **MIEMBRO** a un miembro verificado: el portero
-  (`authorized`) lo lleva a `/desafios` desde cualquier otra ruta, `requireSession` lo rechaza en
-  las acciones de los tableros (Desafíos usa `requireSesionDesafios`) y las rutas de la API del
-  equipo (planner, resumen de pendientes) le dan 403. **Los tableros siguen siendo solo del
-  equipo.** Moderar y el mantenimiento, solo ADMIN.
+- **Dónde vive (César, 9 dic 2026): `clubdemonetizacion.com/desafios`, con la cabecera y el pie
+  del Club.** El código sigue en esta app: el `vercel.json` de la web del Club pasa `/desafios`,
+  `/_next` y `/branding` a `tareas.clubdemonetizacion.com` (un «rewrite», como las multi-zonas
+  de Next), y `next.config.ts` acepta sus acciones con `allowedOrigins`. ⚠️ Si Desafíos usa
+  otra carpeta pública nueva, hay que añadirla también a ese `vercel.json`.
+- **Quién entra (César, 9 dic 2026):** «admins y cuentas verificadas», y **Tareas sigue siendo
+  solo del equipo, como estaba**. Desafíos no usa la sesión de Auth.js (en el dominio del Club
+  no existe): `lib/sesion-desafios.ts` le pregunta al Club por la cookie `club_sesion` y
+  `papelEnDesafios` da ADMIN al equipo y MIEMBRO a un miembro verificado. El portero
+  (`authorized`) deja pasar `/desafios` sin mirar Auth.js; las páginas y `requireSesionDesafios`
+  hacen el resto. Sin sesión → al acceso del Club; con sesión pero sin verificar → a su portada.
+  Desafíos no está en el menú de Tareas: se abre desde su tarjeta en la portada del Club
+  (`solo-verificada`). Moderar y el mantenimiento, solo ADMIN (`requireAdminDesafios`).
 - **Tablas nuevas, nada tocado:** `PerfilCreador`, `CuentaSocial`, `AvanceCuenta`,
   `LogroCreador`, `IngresoCreador` y cuatro enums (más la columna `personaje`, añadida a
   producción el 8 dic 2026, y la tabla `AjusteApp` el 9 dic 2026, las dos con respaldo previo). Verificado con `prisma migrate diff` contra el esquema de
@@ -332,8 +337,7 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
    el panel del equipo en solo lectura; antes de abrir nada, un miembro tiene que quedar
    **limitado a `/desafios`** (en `authorized` de `src/auth.ts`). Es un cambio de
    autenticación: hay que hablarlo con Diego, no se hizo.
-2. **El subdominio:** cuando esté el DNS, reescribir el host `desafios.…` a `/desafios`
-   (en `next.config.ts`, excluyendo `/api` y `/_next`) y poner la URL en `metadata`.
+2. ~~El subdominio~~: decidido el 9 dic 2026, vive en `clubdemonetizacion.com/desafios`.
 3. **Fotos y capturas** se guardan en la base como texto (igual que las fotos de perfil).
    Con muchos creadores conviene moverlas a un almacén de archivos.
 

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { perfilVistoPor } from "@/lib/desafios-data";
 import { CreadorVista } from "@/components/desafios/vistas/creador";
 
@@ -7,7 +7,7 @@ export const metadata = { title: "Perfil de creador" };
 
 export default async function PerfilPublico({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
   const { id } = await params;
 
   const esEquipo = session.user.role === "ADMIN";

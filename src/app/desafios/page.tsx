@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { Sparkles } from "lucide-react";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { perfilDe } from "@/lib/desafios-data";
 import { MiCaminoVista } from "@/components/desafios/vistas/mi-camino";
 import { PerfilForm } from "@/components/desafios/perfil-form";
 
 export default async function MiCamino() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
 
   const perfil = await perfilDe(session.user.id, false);
 

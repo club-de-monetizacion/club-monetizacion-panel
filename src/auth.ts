@@ -80,7 +80,7 @@ const nextAuth = NextAuth({
         const valor = String(datos?.galleta ?? "");
         const r = await preguntaAlClub(valor);
         if (r.estado !== "dentro") return null;
-        const papel = papelEnTareas(r.quien.rol, r.quien.verificada);
+        const papel = papelEnTareas(r.quien.rol);
         if (!papel) return null; // un alumno sin verificar no entra (y uno verificado, solo a Desafíos)
 
         const { email, nombre, foto } = r.quien;
@@ -132,6 +132,12 @@ const nextAuth = NextAuth({
          fuera del `matcher`; esto es por si algún día se amplía.) */
       if (ruta.startsWith("/api/")) return true;
 
+      /* Desafíos no usa esta sesión: se abre en clubdemonetizacion.com/desafios (la web del
+         Club le pasa esas rutas a esta app), donde la cookie de Auth.js no existe. Cada
+         página pregunta al Club por su cookie (`lib/sesion-desafios.ts`) y, sin sesión,
+         manda al acceso del Club. */
+      if (ruta === SOLO_DESAFIOS || ruta.startsWith(SOLO_DESAFIOS + "/")) return true;
+
       const enLaPuerta = ruta.startsWith("/login");
       const valor = request.cookies.get(GALLETA)?.value ?? "";
 
@@ -153,10 +159,8 @@ const nextAuth = NextAuth({
           new URL("/api/entrar-club?volver=" + encodeURIComponent(volver), aqui),
         );
       }
-      // Un creador verificado (MIEMBRO) solo tiene Desafíos: todo lo demás lo lleva allí.
-      const soloDesafios = auth?.user?.role === "MIEMBRO";
-      const enDesafios = ruta === SOLO_DESAFIOS || ruta.startsWith(SOLO_DESAFIOS + "/");
-      if (soloDesafios && !enDesafios) return Response.redirect(new URL(SOLO_DESAFIOS, aqui));
+      // Por si quedara una sesión de MIEMBRO de antes: los tableros no son suyos.
+      if (auth?.user?.role === "MIEMBRO") return Response.redirect(new URL(SOLO_DESAFIOS, aqui));
       if (enLaPuerta) return Response.redirect(new URL("/", aqui));
       return true;
     },
@@ -181,7 +185,7 @@ const nextAuth = NextAuth({
         token.clubVisto = Date.now();
         if (r.estado === "fuera") return null;
         if (r.estado === "dentro") {
-          const papel = papelEnTareas(r.quien.rol, r.quien.verificada);
+          const papel = papelEnTareas(r.quien.rol);
           if (!papel) return null;
           if (papel !== token.role) {
             await prisma.user.updateMany({ where: { email: token.email }, data: { role: papel } });

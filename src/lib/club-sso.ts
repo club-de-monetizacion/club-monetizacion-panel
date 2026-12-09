@@ -111,16 +111,23 @@ export async function preguntaAlClub(valor: string, esperaMs = 4000): Promise<Re
 }
 
 /**
- * Quién entra a tareas y con qué papel. Propietario, admin y equipo del Club son ADMIN
- * aquí: todo. Un miembro con la cuenta **verificada** es MIEMBRO: solo Desafíos (lo
- * encierra `authorized` en `src/auth.ts`, `requireSession` en las acciones y cada ruta
- * de la API). Cualquier otro (sin verificar) no entra y vuelve al Club.
- * César, 9 dic 2026: Desafíos es para «admins y cuentas verificadas».
+ * Quién entra a Tareas (los tableros) y con qué papel: propietario, admin y equipo del
+ * Club son ADMIN; nadie más entra. César, 9 dic 2026: «solo admins tienen acceso al
+ * apartado de tareas, déjalo como estaba».
  */
-export function papelEnTareas(rolDelClub: string, verificada = false): "ADMIN" | "MIEMBRO" | null {
+export function papelEnTareas(rolDelClub: string): "ADMIN" | null {
   const r = String(rolDelClub || "").toLowerCase();
-  if (r === "propietario" || r === "admin" || r === "equipo") return "ADMIN";
-  return verificada ? "MIEMBRO" : null;
+  return r === "propietario" || r === "admin" || r === "equipo" ? "ADMIN" : null;
+}
+
+/**
+ * Quién entra a Desafíos (clubdemonetizacion.com/desafios): el equipo como ADMIN y un
+ * miembro con la cuenta **verificada** como MIEMBRO. César, 9 dic 2026: «admins y
+ * cuentas verificadas». No da entrada a los tableros: Desafíos tiene su propia sesión
+ * (`lib/sesion-desafios.ts`), que no es la de Auth.js.
+ */
+export function papelEnDesafios(rolDelClub: string, verificada = false): "ADMIN" | "MIEMBRO" | null {
+  return papelEnTareas(rolDelClub) ?? (verificada ? "MIEMBRO" : null);
 }
 
 /** Lo único que ve un MIEMBRO (un creador verificado del Club). */

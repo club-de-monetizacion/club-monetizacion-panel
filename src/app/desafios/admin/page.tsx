@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EyeOff, FileSearch, ShieldCheck } from "lucide-react";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { filasDeLaTabla, ordenar, reclamosRecientes } from "@/lib/desafios-data";
 import { abreviar, entero, fechaCorta, tituloLogro } from "@/lib/desafios";
 import { Avatar } from "@/components/ui/avatar";
@@ -21,7 +21,7 @@ export const metadata = { title: "Moderación" };
  */
 export default async function Moderacion() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
   if (session.user.role !== "ADMIN") redirect("/desafios");
 
   const [filas, reclamos, mantenimiento] = await Promise.all([

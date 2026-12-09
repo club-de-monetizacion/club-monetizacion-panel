@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { prisma } from "@/lib/prisma";
 import { filasDeLaTabla } from "@/lib/desafios-data";
 import { armarPlaza, semillaNueva, zonaDe } from "@/lib/plaza";
@@ -13,7 +13,7 @@ export default async function Plaza({
   searchParams: Promise<{ z?: string; s?: string; q?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
   const { z, s, q } = await searchParams;
 
   const esEquipo = session.user.role === "ADMIN";

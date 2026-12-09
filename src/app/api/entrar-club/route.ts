@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   }
   // Sin papel aquí (un alumno sin verificar) vuelve al Club. Un creador verificado
   // entra, pero solo a Desafíos (el portero de `src/auth.ts` lo lleva allí).
-  if (!papelEnTareas(club.quien.rol, club.quien.verificada)) return ir(CLUB);
+  if (!papelEnTareas(club.quien.rol)) return ir(CLUB);
 
   try {
     // `authorize` vuelve a preguntar, pero la respuesta ya está en memoria.

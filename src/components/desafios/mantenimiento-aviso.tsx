@@ -6,7 +6,7 @@ import type { Mantenimiento } from "@/lib/mantenimiento";
 /** Lo que ven los creadores mientras Desafíos está en mantenimiento. */
 export function MantenimientoAviso({ estado, conVuelta = true }: { estado: Mantenimiento; conVuelta?: boolean }) {
   return (
-    <div className="relative grid min-h-screen place-items-center px-4">
+    <div className="relative grid min-h-[60vh] place-items-center px-4 py-12">
       <div className="glass-panel animate-fade-in w-full max-w-md rounded-3xl p-8 text-center">
         <span className="cir-oro mx-auto h-14 w-14">
           <Wrench className="h-6 w-6" />

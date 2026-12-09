@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { sesionDesafios as auth, entrarADesafios } from "@/lib/sesion-desafios";
 import { perfilDe } from "@/lib/desafios-data";
 import { PersonajeEditor } from "@/components/desafios/personaje-editor";
 
@@ -7,7 +7,7 @@ export const metadata = { title: "Mi personaje" };
 
 export default async function MiPersonaje() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect(await entrarADesafios());
   // El personaje cuelga del perfil de creador: sin perfil, primero se crea en «Mi camino».
   const perfil = await perfilDe(session.user.id, false);
   if (!perfil) redirect("/desafios");
