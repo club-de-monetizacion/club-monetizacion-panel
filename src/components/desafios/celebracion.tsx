@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Insignia } from "./insignia";
 import { rangoLogro, tituloLogro, puntosDe } from "@/lib/desafios";
+import { sonar } from "@/lib/sonidos";
 
 const COLORES = ["#ffd97d", "#c9a040", "#2468ff", "#10b981", "#ec4899", "#ffffff"];
 
@@ -74,7 +75,13 @@ export function Celebracion({
               y {resto.length} más que ya te tocaban
             </p>
           )}
-          <Button className="mt-2 w-full" onClick={onCerrar}>
+          <Button
+            className="mt-2 w-full"
+            onClick={() => {
+              sonar("pop");
+              onCerrar();
+            }}
+          >
             ¡A por la siguiente!
           </Button>
         </div>
@@ -98,7 +105,11 @@ export function celebrar(nuevos: LogroNuevo[] | undefined) {
 export function CelebracionGlobal() {
   const [nuevos, setNuevos] = useState<LogroNuevo[]>([]);
   useEffect(() => {
-    const alAvisar = (e: Event) => setNuevos((e as CustomEvent<LogroNuevo[]>).detail);
+    const alAvisar = (e: Event) => {
+      setNuevos((e as CustomEvent<LogroNuevo[]>).detail);
+      // El sonido de logro: suena al abrirse la celebración.
+      sonar("logro");
+    };
     window.addEventListener(EVENTO, alAvisar);
     return () => window.removeEventListener(EVENTO, alAvisar);
   }, []);

@@ -17,11 +17,14 @@ import {
   formatoDeEnlace,
   formatosDe,
   mesAFecha,
+  nivelDe,
+  nombreNivel,
   normalizarEnlaceVideo,
   normalizarUrlCuenta,
+  puntosTotales,
 } from "@/lib/desafios";
 import { leerCanalYoutube } from "@/lib/youtube";
-import { personajeSchema } from "@/lib/personaje";
+import { NIVEL_PLAYERA_CLUB, personajeSchema } from "@/lib/personaje";
 import { CLAVE_MANTENIMIENTO, estadoMantenimiento } from "@/lib/mantenimiento";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 
@@ -177,6 +180,16 @@ export async function guardarPersonaje(entrada: unknown): Promise<Resultado> {
   if (!perfil) return { error: "Primero crea tu perfil" };
   const datos = personajeSchema.safeParse(entrada);
   if (!datos.success) return { error: "Ese personaje no es válido" };
+  // La playera del Club se gana: hace falta haber llegado al nivel «Creador».
+  if (datos.data.ropa === "club") {
+    const logros = await prisma.logroCreador.findMany({
+      where: { perfilId: perfil.id, estado: "ACTIVO" },
+      select: { tipo: true, umbral: true, estado: true, clave: true, red: true },
+    });
+    if (nivelDe(puntosTotales(logros)).numero < NIVEL_PLAYERA_CLUB) {
+      return { error: `La playera del Club se desbloquea en el nivel ${NIVEL_PLAYERA_CLUB} («${nombreNivel(NIVEL_PLAYERA_CLUB)}»)` };
+    }
+  }
   await prisma.perfilCreador.update({ where: { id: perfil.id }, data: { personaje: datos.data } });
   refrescar();
   return { success: true, id: perfil.id };

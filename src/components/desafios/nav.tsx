@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Compass, Shirt, ShieldCheck, Target, Trophy, UserRound, Users, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BotonTutorial } from "./tutorial";
 
 const ENLACES = [
   { ruta: "", texto: "Mi camino", Icono: Compass, exacto: true },
@@ -69,7 +70,7 @@ export function DesafiosNav({
             <Icono className="h-3.5 w-3.5 md:h-4 md:w-4" /> {texto}
           </Link>
         ))}
-        {demo && <span className="chip chip-oro ml-auto whitespace-nowrap">Demo</span>}
+        {demo ? <span className="chip chip-oro ml-auto whitespace-nowrap">Demo</span> : <BotonTutorial className="ml-auto" />}
       </div>
     </nav>
   );

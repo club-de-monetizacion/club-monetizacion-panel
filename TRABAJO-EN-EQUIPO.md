@@ -303,6 +303,34 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
   una con su **zona VIP** (los 5 de más puntos, o de más seguidores en esa red; quien oculta sus
   cifras no sube al VIP de una red) y **entre 8 y 22 personas al azar** cada visita (`?s=` es la
   semilla; «Ver a otros» la cambia). La lógica es pura, en `lib/plaza.ts`.
+- **v1.16 (9 dic 2026): personaje, plaza viva, sonidos, tutorial y escenarios por nivel.**
+  - **Personaje hombre/mujer** (`lib/personaje.ts`): peinados, ojos con pestañas y labios
+    pintados según el sexo (`PERMITIDO`, lo valida el servidor), y extras en tres sitios:
+    cabeza, cara y mano (cámara, micrófono, claqueta…). **Playera del Club** con el logo,
+    desde el nivel 4 «Creador» (`NIVEL_PLAYERA_CLUB`, también comprobado en el servidor).
+    El JSON de antes se sigue leyendo (`desdeAntes`): **sin cambios de esquema**.
+  - **La plaza es un mundo fijo en perspectiva** (`MUNDO` de 1200 × 800 en `lib/plaza.ts`,
+    decorado en `components/desafios/plaza-mundo.tsx`): el suelo se aleja hacia el fondo y lo
+    lejano se ve más chico (`profundidad`). Cada plaza tiene su ambiente: la central es un
+    parque delante de la sede del Club; YouTube, un estudio con alfombra roja; TikTok, un club
+    de neón; Instagram, una galería al atardecer; Facebook, un salón de madera. El escenario
+    VIP está al fondo. **Los lugares (bancas, sets, mesas, pistas…) están fijos** en
+    `PUESTOS` y se ven aunque estén vacíos; la gente los ocupa en orden (`armarEscenas`) y
+    el resto pasea (`sitiosDePaseo`). En el celular se recorre deslizando a los lados.
+    **A cualquiera se le agarra y se le lanza** (`Movible`).
+  - **Diego** (`PERSONAJE_DIEGO`) sale de su foto: peinado «Degradado», cejas marcadas, sin
+    barba y la playera del Club, que ahora es negra con el logo blanco
+    (`public/branding/logo-club-blanco.png`).
+  - **Sonidos** sintetizados (`lib/sonidos.ts`, sin archivos): logro, plaza, editor. Se
+    silencian con el botón del altavoz (se recuerda en el navegador).
+  - **Mis páginas** sugiere en cada página el siguiente reto de video (`siguienteVideo`: el
+    escalón por encima del más alto que ya tiene). **Escalón nuevo de 500 vistas.** El
+    enlace sigue siendo obligatorio al reclamar. La ficha de cada creador enseña **«Sus
+    videos»** incrustados con su prueba.
+  - **Tutorial** con Diego (con la playera del Club) y sus cuentas de ejemplo: sale una vez
+    por navegador, se omite, y se repite con «Tutorial» en la barra.
+  - **Portada por nivel** (`escenario-nivel.tsx`): de un celular en un tripié (Semilla) a un
+    escenario con público (Leyenda), en Mi camino y en la ficha.
 - **Modo mantenimiento (9 dic 2026):** un administrador lo pone o lo quita en **Moderación**,
   con un aviso opcional. Mientras está puesto, quien no es ADMIN ve «Estamos haciendo mejoras»
   en vez de Desafíos y sus acciones que escriben se rechazan (`miPerfil` en

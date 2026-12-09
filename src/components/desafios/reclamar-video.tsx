@@ -205,6 +205,7 @@ export function ReclamarVideoBoton({
   formato,
   umbral,
   destacado = false,
+  texto = "¡Lo logré!",
 }: {
   cuentaId: string;
   paginaNombre: string;
@@ -212,6 +213,8 @@ export function ReclamarVideoBoton({
   formato: FormatoVideo | null;
   umbral: number;
   destacado?: boolean;
+  /** El texto del botón */
+  texto?: string;
 }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
@@ -256,7 +259,7 @@ export function ReclamarVideoBoton({
   return (
     <>
       <Button size="sm" variant={destacado ? "primary" : "outline"} onClick={() => setAbierto(true)} className="w-full">
-        ¡Lo logré!
+        {texto}
       </Button>
       {abierto && (
         <Dialog open onOpenChange={(o) => !o && setAbierto(false)}>

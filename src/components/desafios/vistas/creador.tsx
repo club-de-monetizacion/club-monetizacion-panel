@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, ExternalLink, EyeOff, Flame, Lock, Wallet } from "lucide-react";
+import { BadgeCheck, ExternalLink, EyeOff, Flame, Lock, PlaySquare, Wallet } from "lucide-react";
 import type { CuentaVista, LogroVista, PerfilVista } from "@/lib/desafios-data";
 import { RED_INFO, dolaresExactos, entero, fechaCorta, nombreDeMes, nombreNivel, puntosDe, tituloLogro } from "@/lib/desafios";
 import { Avatar } from "@/components/ui/avatar";
@@ -8,10 +8,10 @@ import { Barra } from "@/components/desafios/barra";
 import { ChipDemo } from "@/components/desafios/chip-demo";
 import { AnilloNivel, ChipNivel } from "@/components/desafios/chip-nivel";
 import { Insignia } from "@/components/desafios/insignia";
-import { PersonajeSvg } from "@/components/desafios/personaje";
+import { EscenarioNivel, etapaDe } from "@/components/desafios/escenario-nivel";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { Sparkline } from "@/components/desafios/sparkline";
-import { VerPrueba } from "@/components/desafios/ver-prueba";
+import { GaleriaVideos, VerPrueba } from "@/components/desafios/ver-prueba";
 
 /**
  * La ficha de un creador, tal como la ve quien mira. El `perfil` ya llega sin lo que su
@@ -34,6 +34,18 @@ export function CreadorVista({
   // Quien no es el dueño ni el equipo no ve las insignias que se revocaron.
   const quitadas = perfil.logros.filter((l) => l.estado === "REVOCADO");
   const verQuitadas = esMio || esEquipo;
+  const videos = ganadas
+    .filter((l) => (l.tipo === "VISTAS" || l.tipo === "LIKES") && (l.enlace || l.captura) && !l.origenClave)
+    .sort((a, b) => b.umbral - a.umbral)
+    .map((l) => ({
+      id: l.id,
+      titulo: tituloLogro(l.tipo, l.umbral, l.red, l.formato),
+      pagina: l.paginaNombre,
+      red: l.red,
+      enlace: l.enlace,
+      captura: l.captura,
+      nota: l.nota,
+    }));
   const { nivel } = perfil;
   // Quien lo ve todo (la dueña o el equipo) debe saber qué es privado para los demás.
   const privados = [
@@ -66,6 +78,12 @@ export function CreadorVista({
       )}
 
       <section className="des-panel relative overflow-hidden rounded-[22px] p-5 md:p-7">
+        <div className="relative -mx-5 -mt-5 mb-5 md:-mx-7 md:-mt-7">
+          <EscenarioNivel nivel={nivel.numero} personaje={perfil.personaje} semilla={perfil.id} className="h-[190px] md:h-[250px]" />
+          <p className="absolute right-3 bottom-3 left-3 text-[11px] text-white/85 drop-shadow sm:left-auto sm:max-w-xs sm:text-right">
+            {etapaDe(nivel.numero).texto}
+          </p>
+        </div>
         <div className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[var(--azul-vivo)]/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
           <AnilloNivel numero={nivel.numero}>
@@ -86,9 +104,6 @@ export function CreadorVista({
                 {entero(perfil.puntos)} puntos · siguiente: {nombreNivel(nivel.numero + 1)}
               </p>
             </div>
-          </div>
-          <div className="hidden shrink-0 md:block" title="Su personaje de la plaza">
-            <PersonajeSvg personaje={perfil.personaje} tamano={96} titulo={`Personaje de ${perfil.nombre}`} animado="vivo" />
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:w-64">
             <Dato valor={entero(ganadas.length)} etiqueta="Insignias" />
@@ -164,6 +179,19 @@ export function CreadorVista({
           </div>
         )}
       </section>
+
+      {/* Sus videos: la prueba de sus insignias de vistas y likes, para verla aquí mismo */}
+      {videos.length > 0 && (
+        <section>
+          <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold">
+            <PlaySquare className="h-5 w-5 text-[var(--oro)]" /> Sus videos ({videos.length})
+          </h2>
+          <p className="mb-3 text-xs text-[var(--ink-3)]">Los videos con los que ganó sus insignias. Tócalos para verlos con su prueba.</p>
+          <div className="glass-panel rounded-2xl p-4">
+            <GaleriaVideos videos={videos} />
+          </div>
+        </section>
+      )}
 
       {verQuitadas && quitadas.length > 0 && (
         <section>

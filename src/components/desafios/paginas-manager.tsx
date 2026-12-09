@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, ExternalLink, Loader2, Pencil, Plus, RefreshCw, Trash2, TrendingUp } from "lucide-react";
+import { BadgeCheck, ExternalLink, Film, Loader2, Pencil, Plus, RefreshCw, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import type { RedSocial } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -16,8 +16,23 @@ import {
   editarCuenta,
   registrarAvance,
 } from "@/app/actions/desafios";
-import { RED_INFO, REDES, detectarRed, entero, normalizarUrlCuenta } from "@/lib/desafios";
+import {
+  ESCALERA_VISTAS,
+  siguienteVideo,
+  FORMATO_INFO,
+  RED_INFO,
+  REDES,
+  abreviar,
+  claveVideo,
+  detectarRed,
+  entero,
+  formatosDe,
+  normalizarUrlCuenta,
+} from "@/lib/desafios";
 import type { CuentaVista } from "@/lib/desafios-data";
+import { sonar } from "@/lib/sonidos";
+import { Insignia } from "./insignia";
+import { ReclamarVideoBoton } from "./reclamar-video";
 import { cn } from "@/lib/utils";
 import { celebrar } from "./celebracion";
 import { FotoCampo } from "./foto-campo";
@@ -30,10 +45,14 @@ const soloDigitos = (s: string) => s.replace(/\D/g, "").slice(0, 10);
 export function PaginasManager({
   cuentas,
   youtubeAuto,
+  claves,
 }: {
   cuentas: CuentaVista[];
   youtubeAuto: boolean;
+  /** Las claves de sus insignias (ganadas o revocadas): para saber qué reto de video sigue */
+  claves: string[];
 }) {
+  const yaTiene = new Set(claves);
   const [agregando, setAgregando] = useState(false);
 
   return (
@@ -59,14 +78,14 @@ export function PaginasManager({
           </p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--ink-3)]">
             Instagram, TikTok, YouTube o Facebook. Pega el enlace, anota cuántos seguidores tienes
-            y empieza a sumar insignias.
+            y empieza a sumar insignias. ¿Tienes varias cuentas de la misma red? Agrégalas todas.
           </p>
         </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {cuentas.map((c) => (
-          <TarjetaCuenta key={c.id} cuenta={c} youtubeAuto={youtubeAuto} />
+          <TarjetaCuenta key={c.id} cuenta={c} youtubeAuto={youtubeAuto} yaTiene={yaTiene} />
         ))}
       </div>
 
@@ -82,10 +101,20 @@ export function PaginasManager({
 function TarjetaCuenta({
   cuenta,
   youtubeAuto,
+  yaTiene,
 }: {
   cuenta: CuentaVista;
   youtubeAuto: boolean;
+  yaTiene: Set<string>;
 }) {
+  // El siguiente reto de vistas de esta página (en YouTube, uno por formato).
+  const retos = formatosDe(cuenta.red)
+    .map((formato) => {
+      const conseguidos = ESCALERA_VISTAS.filter((u) => yaTiene.has(claveVideo(cuenta.id, formato, u))).length;
+      const umbral = siguienteVideo((u) => yaTiene.has(claveVideo(cuenta.id, formato, u)));
+      return { formato, umbral, conseguidos };
+    });
+  const [recien, setRecien] = useState(false);
   const router = useRouter();
   const info = RED_INFO[cuenta.red];
   const [anotando, setAnotando] = useState(false);
@@ -107,7 +136,11 @@ function TarjetaCuenta({
       setAnotando(false);
       setNota("");
       router.refresh();
+      // Sin insignia nueva, al menos un «guardado»; con ella suena la celebración.
+      if (!r.nuevos?.length) sonar("guardado");
       celebrar(r.nuevos);
+      // Y ya que está anotando: ¿algún video llegó a su siguiente escalón de vistas?
+      setRecien(true);
     });
   }
 
@@ -228,6 +261,60 @@ function TarjetaCuenta({
         </div>
       )}
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+
+      {/* Los retos de video de esta página: aquí mismo, sin ir a «Retos» */}
+      {retos.some((r) => r.umbral) && (
+        <div
+          className={cn(
+            "mt-4 rounded-xl border p-3 transition",
+            recien ? "reto-recien border-[var(--oro)]/60 bg-[var(--oro)]/[0.08]" : "border-[var(--linea)] bg-white/[0.02]",
+          )}
+        >
+          {recien ? (
+            <p className="mb-2 flex items-start gap-2 text-xs text-[var(--oro-claro)]">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                <strong>¡Avance guardado!</strong> ¿Y tus videos? Si alguno llegó a su siguiente escalón de vistas,
+                reclámalo aquí: pega el enlace del video y, si quieres, una captura de las estadísticas.
+              </span>
+            </p>
+          ) : (
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--ink-3)] uppercase">
+              <Film className="h-3.5 w-3.5 text-[var(--oro)]" /> Retos de video de esta página
+            </p>
+          )}
+          <div className="space-y-2">
+            {retos.map(
+              ({ formato, umbral, conseguidos }) =>
+                umbral && (
+                  <div key={formato ?? "todos"} className="flex items-center gap-3">
+                    <Insignia tipo="VISTAS" umbral={umbral} red={cuenta.red} formato={formato} estado="bloqueada" tamano={42} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-tight text-[var(--ink-1)]">
+                        ¿Un {formato ? FORMATO_INFO[formato].corto.toLowerCase() : "video"} llegó a <strong>{abreviar(umbral)} vistas</strong>?
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-3)]">
+                        {conseguidos > 0 ? `${conseguidos} ${conseguidos === 1 ? "insignia" : "insignias"} de video aquí · ` : ""}
+                        Enlace del video y captura opcional
+                      </p>
+                    </div>
+                    <div className="w-28 shrink-0">
+                      <ReclamarVideoBoton
+                        cuentaId={cuenta.id}
+                        paginaNombre={cuenta.nombre}
+                        red={cuenta.red}
+                        formato={formato}
+                        umbral={umbral}
+                        destacado={recien}
+                        texto="Reclamar"
+                      />
+                    </div>
+                  </div>
+                ),
+            )}
+          </div>
+        </div>
+      )}
 
       {editando && <EditarDialog cuenta={cuenta} alCerrar={() => setEditando(false)} />}
     </article>

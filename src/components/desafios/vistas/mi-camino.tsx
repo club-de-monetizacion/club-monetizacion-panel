@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Flame, Target } from "lucide-react";
+import { ArrowRight, Check, Flame, Shirt, Target } from "lucide-react";
 import type { PerfilVista } from "@/lib/desafios-data";
 import {
   RED_INFO,
@@ -19,7 +19,7 @@ import { Barra } from "@/components/desafios/barra";
 import { AnilloNivel, ChipNivel } from "@/components/desafios/chip-nivel";
 import { NivelesGaleria } from "@/components/desafios/niveles-galeria";
 import { Insignia } from "@/components/desafios/insignia";
-import { PersonajeSvg } from "@/components/desafios/personaje";
+import { EscenarioNivel, etapaDe } from "@/components/desafios/escenario-nivel";
 import { RedIcon } from "@/components/desafios/red-icon";
 
 /**
@@ -59,6 +59,21 @@ export function MiCaminoVista({
     <div className="animate-fade-in space-y-6">
       {/* Cabecera: quién eres, en qué nivel vas y la frase del día */}
       <section className="des-panel relative overflow-hidden rounded-[22px] p-5 md:p-7">
+        {/* La portada: tu personaje haciendo lo que toca a tu nivel */}
+        <div className="relative -mx-5 -mt-5 mb-5 md:-mx-7 md:-mt-7">
+          <EscenarioNivel nivel={nivel.numero} personaje={perfil.personaje} semilla={perfil.id} className="h-[190px] md:h-[250px]" />
+          <p className="absolute right-3 bottom-3 left-3 text-[11px] text-white/85 drop-shadow sm:left-auto sm:max-w-xs sm:text-right">
+            {etapaDe(nivel.numero).texto}
+          </p>
+          {!soloLectura && (
+            <Link
+              href={`${base}/personaje`}
+              className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur transition hover:bg-[var(--oro)] hover:text-[#1a1200]"
+            >
+              <Shirt className="h-3.5 w-3.5" /> {perfil.personajePropio ? "Mi personaje" : "Crea tu personaje"}
+            </Link>
+          )}
+        </div>
         <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[var(--oro)]/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
           <AnilloNivel numero={nivel.numero}>
@@ -82,19 +97,6 @@ export function MiCaminoVista({
               </p>
             </div>
           </div>
-          {/* Su muñeco de la plaza: en la demo lleva a la plaza; en la real, a editarlo */}
-          <Link
-            href={soloLectura ? `${base}/plaza` : `${base}/personaje`}
-            className="group hidden shrink-0 flex-col items-center md:flex"
-            title={soloLectura ? "Ver la plaza" : "Cambiar mi personaje"}
-          >
-            <span className="block transition-transform group-hover:-translate-y-1">
-              <PersonajeSvg personaje={perfil.personaje} tamano={84} animado="vivo" />
-            </span>
-            <span className="text-[11px] text-[var(--ink-3)] group-hover:text-[var(--oro-claro)]">
-              {soloLectura ? "Ver la plaza" : perfil.personajePropio ? "Mi personaje" : "Crea tu personaje"}
-            </span>
-          </Link>
           <dl className="grid grid-cols-3 gap-3 text-center md:w-72">
             <Dato valor={entero(perfil.logros.filter((l) => l.estado === "ACTIVO").length)} etiqueta="Insignias" />
             <Dato valor={entero(perfil.audiencia)} etiqueta="Audiencia" />

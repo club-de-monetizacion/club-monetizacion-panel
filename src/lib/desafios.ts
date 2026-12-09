@@ -160,9 +160,19 @@ export const ESCALERA_AUDIENCIA = [
 ];
 /** «Un video con N vistas», en cada página (y en YouTube, en cada formato). */
 export const ESCALERA_VISTAS = [
-  1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000,
+  500, 1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000,
   10_000_000, 50_000_000, 100_000_000,
 ];
+
+/**
+ * El siguiente reto de vistas de una escalera: el primero **por encima del más alto que ya
+ * tiene** (y que no le hayan quitado). Así, quien reclamó 1K antes de que existiera el
+ * escalón de 500 no ve «500» como siguiente meta.
+ */
+export function siguienteVideo(tiene: (umbral: number) => boolean, bloqueado: (umbral: number) => boolean = () => false) {
+  const tope = Math.max(0, ...ESCALERA_VISTAS.filter(tiene));
+  return ESCALERA_VISTAS.find((u) => u > tope && !bloqueado(u));
+}
 /** «Mi primer video con N likes». */
 export const ESCALERA_LIKES = [
   100, 500, 1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000,
@@ -511,10 +521,10 @@ export function proximasMetas(cuentas: CuentaMin[], logros: LogroMin[], ingresos
   let video: Meta | null = null;
   for (const c of cuentas) {
     for (const formato of formatosDe(c.red)) {
-      const u = ESCALERA_VISTAS.find((n) => {
-        const k = claveVideo(c.id, formato, n);
-        return !claves.has(k) && !revocadas.has(k);
-      });
+      const u = siguienteVideo(
+        (n) => claves.has(claveVideo(c.id, formato, n)),
+        (n) => revocadas.has(claveVideo(c.id, formato, n)),
+      );
       if (u && (!video || u < video.umbral)) {
         video = {
           tipo: "VISTAS", red: c.red, umbral: u, actual: null, falta: null, avance: null,

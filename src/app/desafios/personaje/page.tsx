@@ -23,10 +23,10 @@ export default async function MiPersonaje() {
         texto={
           perfil.personajePropio
             ? "Cambia lo que quieras y guarda: los demás lo verán al momento."
-            : "Te tocó uno al azar. Arma el tuyo: cara, pelo, ojos, ropa y colores."
+            : "Te tocó uno al azar. Arma el tuyo: hombre o mujer, cara, pelo, ojos, ropa, extras y colores."
         }
       />
-      <PersonajeEditor inicial={perfil.personaje} nombre={perfil.nombre} />
+      <PersonajeEditor inicial={perfil.personaje} nombre={perfil.nombre} nivel={perfil.nivel.numero} />
     </div>
   );
 }

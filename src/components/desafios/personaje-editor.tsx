@@ -2,22 +2,24 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Dices, Loader2, RotateCcw } from "lucide-react";
+import { Check, Dices, Loader2, Lock, RotateCcw } from "lucide-react";
 import { guardarPersonaje } from "@/app/actions/desafios";
 import {
-  ACCESORIOS,
-  BOCAS,
   COLORES_PELO,
   COLORES_ROPA,
   FORMAS,
+  MANOS,
+  NIVEL_PLAYERA_CLUB,
   NOMBRES,
-  OJOS,
-  PEINADOS,
+  PERMITIDO,
   PIELES,
-  ROPAS,
+  SEXOS,
+  ajustarASexo,
   personajeAlAzar,
   type Personaje,
 } from "@/lib/personaje";
+import { nombreNivel } from "@/lib/desafios";
+import { sonar } from "@/lib/sonidos";
 import { PersonajeSvg } from "./personaje";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +41,7 @@ function Opciones<K extends keyof Personaje>({
   actual,
   cambiar,
   soloCara = true,
+  bloqueado,
 }: {
   titulo: string;
   clave: K;
@@ -46,6 +49,8 @@ function Opciones<K extends keyof Personaje>({
   actual: Personaje;
   cambiar: (cambio: Partial<Personaje>) => void;
   soloCara?: boolean;
+  /** Lo que aún no se puede elegir y por qué («Nivel 4 · Creador») */
+  bloqueado?: (valor: Personaje[K]) => string | null;
 }) {
   return (
     <fieldset>
@@ -53,26 +58,42 @@ function Opciones<K extends keyof Personaje>({
       <div className="flex flex-wrap gap-2">
         {valores.map((valor) => {
           const elegido = actual[clave] === valor;
+          const candado = bloqueado?.(valor) ?? null;
           return (
             <button
               key={String(valor)}
               type="button"
-              onClick={() => cambiar({ [clave]: valor } as Partial<Personaje>)}
+              onClick={() => {
+                if (candado) return sonar("no");
+                sonar("pop");
+                cambiar({ [clave]: valor } as Partial<Personaje>);
+              }}
               aria-pressed={elegido}
+              aria-disabled={!!candado}
+              title={candado ? `Se desbloquea en el ${candado}` : undefined}
               className={cn(
-                "focus-ring flex w-[76px] flex-col items-center gap-1 rounded-xl border p-1.5 text-[11px] transition",
+                "focus-ring relative flex w-[78px] flex-col items-center gap-1 rounded-xl border p-1.5 text-center text-[11px] leading-tight transition",
                 elegido
                   ? "border-[var(--oro)] bg-[var(--oro)]/12 text-[var(--oro-claro)]"
                   : "border-[var(--linea)] bg-white/[0.03] text-[var(--ink-2)] hover:border-white/25",
+                candado && "cursor-not-allowed",
               )}
             >
-              <PersonajeSvg
-                // Con gorra todos los peinados se verían iguales: la muestra va sin ella.
-                personaje={{ ...actual, ...(clave === "pelo" && actual.accesorio === "gorra" ? { accesorio: "ninguno" } : {}), [clave]: valor }}
-                tamano={soloCara ? 52 : 44}
-                soloCara={soloCara}
-              />
+              <span className={cn(candado && "opacity-40 grayscale")}>
+                <PersonajeSvg
+                  // Con gorra todos los peinados se verían iguales: la muestra va sin ella.
+                  personaje={{ ...actual, ...(clave === "pelo" ? { cabeza: "ninguno" } : {}), [clave]: valor }}
+                  tamano={soloCara ? 52 : 44}
+                  soloCara={soloCara}
+                />
+              </span>
               {NOMBRES[String(valor)] ?? String(valor)}
+              {candado && (
+                <span className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-[var(--oro-claro)]">
+                  <Lock className="h-3 w-3" />
+                </span>
+              )}
+              {candado && <span className="text-[9.5px] text-[var(--oro-claro)]">{candado}</span>}
             </button>
           );
         })}
@@ -101,7 +122,10 @@ function Colores({
           <button
             key={c}
             type="button"
-            onClick={() => elegir(i)}
+            onClick={() => {
+              sonar("pop");
+              elegir(i);
+            }}
             aria-label={`${titulo} ${i + 1}`}
             aria-pressed={actual === i}
             className={cn(
@@ -119,7 +143,7 @@ function Colores({
 }
 
 /** El editor del personaje: vista previa grande a la izquierda y las piezas a la derecha. */
-export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombre: string }) {
+export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje; nombre: string; nivel: number }) {
   const router = useRouter();
   const [p, setP] = useState(inicial);
   const [pestana, setPestana] = useState<Pestana>("cara");
@@ -127,17 +151,29 @@ export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombr
   const [pendiente, empezar] = useTransition();
 
   const cambiar = (cambio: Partial<Personaje>) => {
-    setP((x) => ({ ...x, ...cambio }));
+    // Al cambiar de sexo, lo que no le va se cambia por algo que sí.
+    setP((x) => ajustarASexo({ ...x, ...cambio }));
     setEstado({});
+  };
+  const permitido = PERMITIDO[p.sexo];
+  const clubBloqueada = nivel < NIVEL_PLAYERA_CLUB;
+  const alAzar = () => {
+    const nuevo = personajeAlAzar();
+    // El azar respeta el sexo que ya eligió.
+    cambiar({ ...nuevo, sexo: p.sexo });
+    sonar("dados");
   };
   const cambiado = JSON.stringify(p) !== JSON.stringify(inicial);
 
   const guardar = () =>
     empezar(async () => {
       const r = await guardarPersonaje(p);
-      if ("error" in r) setEstado({ error: r.error });
-      else {
+      if ("error" in r) {
+        setEstado({ error: r.error });
+        sonar("no");
+      } else {
         setEstado({ ok: true });
+        sonar("guardado");
         router.refresh();
       }
     });
@@ -152,7 +188,7 @@ export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombr
         </div>
         <p className="mt-3 font-[family-name:var(--font-titulos)] text-lg font-semibold">{nombre}</p>
         <div className="mt-4 flex w-full gap-2">
-          <button type="button" onClick={() => cambiar(personajeAlAzar())} className="btn-fantasma h-9 flex-1 text-sm">
+          <button type="button" onClick={alAzar} className="btn-fantasma h-9 flex-1 text-sm">
             <Dices className="h-4 w-4" /> Al azar
           </button>
           <button
@@ -175,6 +211,39 @@ export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombr
       </div>
 
       <div className="glass-panel rounded-3xl p-5">
+        <div className="mb-5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tu personaje es">
+          {SEXOS.map((s) => {
+            const activo = p.sexo === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={activo}
+                onClick={() => {
+                  sonar("pop");
+                  cambiar({ sexo: s });
+                }}
+                className={cn(
+                  "focus-ring flex items-center gap-3 rounded-2xl border p-2.5 text-left transition",
+                  activo
+                    ? "border-[var(--oro)] bg-[var(--oro)]/12 text-white"
+                    : "border-[var(--linea)] bg-white/[0.03] text-[var(--ink-2)] hover:border-white/25",
+                )}
+              >
+                <span className="rounded-xl bg-black/20 p-1">
+                  <PersonajeSvg personaje={ajustarASexo({ ...p, sexo: s, ...(activo ? {} : { pelo: PERMITIDO[s].pelo[0] }) })} tamano={44} soloCara />
+                </span>
+                <span>
+                  <span className="block font-semibold">{NOMBRES[s]}</span>
+                  <span className="block text-[11px] text-[var(--ink-3)]">
+                    {s === "hombre" ? "Barba, cejas pobladas, traje…" : "Pestañas, labios, vestido…"}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
         <nav className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-[var(--linea)] bg-white/[0.03] p-1">
           {PESTANAS.map(({ id, texto }) => (
             <button
@@ -196,28 +265,54 @@ export function PersonajeEditor({ inicial, nombre }: { inicial: Personaje; nombr
             <>
               <Colores titulo="Tono de piel" colores={PIELES} actual={p.piel} elegir={(piel) => cambiar({ piel })} />
               <Opciones titulo="Forma de la cara" clave="forma" valores={FORMAS} actual={p} cambiar={cambiar} />
+              {p.sexo === "hombre" && <Opciones titulo="Barba y bigote" clave="vello" valores={permitido.vello} actual={p} cambiar={cambiar} />}
             </>
           )}
           {pestana === "pelo" && (
             <>
-              <Opciones titulo="Peinado" clave="pelo" valores={PEINADOS} actual={p} cambiar={cambiar} />
+              <Opciones titulo="Peinado" clave="pelo" valores={permitido.pelo} actual={p} cambiar={cambiar} />
               <Colores titulo="Color del pelo" colores={COLORES_PELO} actual={p.colorPelo} elegir={(colorPelo) => cambiar({ colorPelo })} />
             </>
           )}
           {pestana === "ojos" && (
             <>
-              <Opciones titulo="Ojos" clave="ojos" valores={OJOS} actual={p} cambiar={cambiar} />
-              <Opciones titulo="Boca" clave="boca" valores={BOCAS} actual={p} cambiar={cambiar} />
+              <Opciones titulo="Ojos" clave="ojos" valores={permitido.ojos} actual={p} cambiar={cambiar} />
+              <Opciones titulo="Boca" clave="boca" valores={permitido.boca} actual={p} cambiar={cambiar} />
             </>
           )}
           {pestana === "ropa" && (
             <>
-              <Opciones titulo="Prenda" clave="ropa" valores={ROPAS} actual={p} cambiar={cambiar} soloCara={false} />
+              <Opciones
+                titulo="Prenda"
+                clave="ropa"
+                valores={permitido.ropa}
+                actual={p}
+                cambiar={cambiar}
+                soloCara={false}
+                bloqueado={(v) => (v === "club" && clubBloqueada ? `nivel ${NIVEL_PLAYERA_CLUB} · ${nombreNivel(NIVEL_PLAYERA_CLUB)}` : null)}
+              />
+              {p.ropa === "club" ? (
+                <p className="rounded-xl border border-[var(--oro)]/30 bg-[var(--oro)]/10 p-3 text-xs text-[var(--oro-claro)]">
+                  La playera del Club se gana al llegar a «{nombreNivel(NIVEL_PLAYERA_CLUB)}». Va en azul noche con el logo
+                  del Club; el color que elijas se usa en gorras y moños.
+                </p>
+              ) : (
+                clubBloqueada && (
+                  <p className="flex items-center gap-2 text-xs text-[var(--ink-3)]">
+                    <Lock className="h-3.5 w-3.5 text-[var(--oro)]" /> La playera del Club se desbloquea en el nivel{" "}
+                    {NIVEL_PLAYERA_CLUB} («{nombreNivel(NIVEL_PLAYERA_CLUB)}»).
+                  </p>
+                )
+              )}
               <Colores titulo="Color de la ropa" colores={COLORES_ROPA} actual={p.colorRopa} elegir={(colorRopa) => cambiar({ colorRopa })} />
             </>
           )}
           {pestana === "extras" && (
-            <Opciones titulo="Accesorio" clave="accesorio" valores={ACCESORIOS} actual={p} cambiar={cambiar} />
+            <>
+              <Opciones titulo="En la cabeza" clave="cabeza" valores={permitido.cabeza} actual={p} cambiar={cambiar} />
+              <Opciones titulo="En la cara" clave="cara" valores={permitido.cara} actual={p} cambiar={cambiar} />
+              <Opciones titulo="En la mano" clave="mano" valores={MANOS} actual={p} cambiar={cambiar} soloCara={false} />
+            </>
           )}
         </div>
       </div>

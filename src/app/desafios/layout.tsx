@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Orbitron } from "next/font/google";
 import { CabeceraClub } from "@/components/desafios/cabecera-club";
 import { CelebracionGlobal } from "@/components/desafios/celebracion";
+import { DespertadorSonido } from "@/components/desafios/sonido";
+import { Tutorial } from "@/components/desafios/tutorial";
 import { DesafiosNav } from "@/components/desafios/nav";
 import { MantenimientoAviso, MantenimientoFranja } from "@/components/desafios/mantenimiento-aviso";
 import { PieDelClub } from "@/components/layout/pie-del-club";
@@ -62,6 +64,8 @@ export default async function DesafiosLayout({ children }: { children: ReactNode
           <DesafiosNav esEquipo={esEquipo} />
           {mantenimiento.activo && <MantenimientoFranja />}
           <CelebracionGlobal />
+          <DespertadorSonido />
+          <Tutorial />
           <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:py-8">{children}</main>
         </>
       )}

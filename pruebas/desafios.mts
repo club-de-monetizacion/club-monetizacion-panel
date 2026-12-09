@@ -1,6 +1,7 @@
 /* Comprueba la lógica pura de Desafíos (sin base de datos ni red):
      node pruebas/desafios.mts */
 import {
+  siguienteVideo,
   ESCALERA_SEGUIDORES, abreviar, claveLogro, escalonesPorDebajo, logrosAlcanzados,
   nivelDe, normalizarUrlCuenta, proximasMetas, puntosDe, puntosTotales, rangoDe,
   fraseDelDia, empujon, misionesDeInicio, mesAFecha, puntosDe as pts, rangoLogro,
@@ -54,7 +55,7 @@ comprueba(!claves.has("SEGUIDORES:INSTAGRAM:5000"), "no suma páginas de la mism
 comprueba(claves.has("SEGUIDORES:TIKTOK:5000") && claves.has("SEGUIDORES:TIKTOK:100"), "TikTok llega a 5K y a los de abajo");
 comprueba(claves.has("AUDIENCIA:5000") && !claves.has("AUDIENCIA:10000"), "audiencia suma todo (6500)");
 comprueba(!claves.has("SEGUIDORES:YOUTUBE:100"), "una red sin páginas no da nada");
-comprueba(escalonesPorDebajo("VISTAS", 10_000).join() === "1000,5000", "los de abajo de 10K vistas");
+comprueba(escalonesPorDebajo("VISTAS", 10_000).join() === "500,1000,5000", "los de abajo de 10K vistas");
 
 console.log("Metas cercanas");
 const metas = proximasMetas(cuentas, alc.map((l) => ({ ...l, estado: "ACTIVO" as const })));
@@ -120,16 +121,18 @@ const dosPaginas = [
   { id: "tt", red: "TIKTOK" as const, nombre: "Mi tiktok", seguidores: 10 },
 ];
 const mv = proximasMetas(dosPaginas, [], 0).find((m) => m.tipo === "VISTAS");
-comprueba(mv?.umbral === 1000 && !!mv.detalle, "meta de video: el primer escalón, con su página");
+comprueba(mv?.umbral === 500 && !!mv.detalle, "meta de video: el primer escalón, con su página");
 const todoYt = [
-  ...[1000].map((u) => ({ clave: claveVideo("yt", "VERTICAL", u), tipo: "VISTAS" as const, red: "YOUTUBE" as const, umbral: u, estado: "ACTIVO" as const })),
-  ...[1000].map((u) => ({ clave: claveVideo("yt", "HORIZONTAL", u), tipo: "VISTAS" as const, red: "YOUTUBE" as const, umbral: u, estado: "ACTIVO" as const })),
-  { clave: claveVideo("tt", null, 1000), tipo: "VISTAS" as const, red: "TIKTOK" as const, umbral: 1000, estado: "ACTIVO" as const },
+  ...[500, 1000].map((u) => ({ clave: claveVideo("yt", "VERTICAL", u), tipo: "VISTAS" as const, red: "YOUTUBE" as const, umbral: u, estado: "ACTIVO" as const })),
+  ...[500, 1000].map((u) => ({ clave: claveVideo("yt", "HORIZONTAL", u), tipo: "VISTAS" as const, red: "YOUTUBE" as const, umbral: u, estado: "ACTIVO" as const })),
+  ...[500, 1000].map((u) => ({ clave: claveVideo("tt", null, u), tipo: "VISTAS" as const, red: "TIKTOK" as const, umbral: u, estado: "ACTIVO" as const })),
 ];
 const mv2 = proximasMetas(dosPaginas, todoYt, 0).find((m) => m.tipo === "VISTAS");
 comprueba(mv2?.umbral === 5000, "con 1K en todas, la meta de video sube a 5K");
 const soloVert = proximasMetas([dosPaginas[0]], [todoYt[0]], 0).find((m) => m.tipo === "VISTAS");
-comprueba(soloVert?.umbral === 1000 && soloVert.formato === "HORIZONTAL", "con el vertical hecho, falta el horizontal de YouTube");
+comprueba(soloVert?.umbral === 500 && soloVert.formato === "HORIZONTAL", "con el vertical hecho, falta el horizontal de YouTube");
+comprueba(siguienteVideo((u) => u === 1000) === 5000, "quien tenía 1K de antes (sin el escalón de 500) sigue con 5K");
+comprueba(siguienteVideo(() => false, (u) => u === 500) === 1000, "un escalón quitado no se vuelve a sugerir");
 comprueba(tituloLogro("VISTAS", 10_000, "YOUTUBE", "VERTICAL") === "Un video de 10K vistas · Short" && tituloLogro("VISTAS", 10_000, "TIKTOK") === "Un video de 10K vistas", "títulos con formato");
 comprueba(pts("VISTAS", 10_000) < pts("LIKES", 10_000), "las vistas por página valen un poco menos");
 

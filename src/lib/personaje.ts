@@ -1,10 +1,15 @@
 /**
  * El personaje de cada creador en la plaza de Desafíos: un muñeco sencillo, cabezón, que
- * cada quien arma con cara, pelo, ojos, boca, ropa, un accesorio y sus colores.
+ * cada quien arma con su sexo, cara, pelo, ojos, boca, ropa, extras (en la cabeza, en la
+ * cara y en la mano) y sus colores.
  *
  * Se guarda en `PerfilCreador.personaje` como JSON con estas claves. El catálogo vive en
  * el código: añadir un peinado o un color no pide migrar nada, y lo que no se reconoce al
- * leer se cambia por la primera opción (`normalizarPersonaje`).
+ * leer se cambia por algo válido (`normalizarPersonaje`).
+ *
+ * Hay piezas **solo de hombre** (barba, cejas pobladas, traje…) y **solo de mujer**
+ * (melena, trenzas, pestañas, labios pintados, vestido…): `PERMITIDO` dice cuáles.
+ * Y una prenda que **se gana**: la playera del Club, desde el nivel «Creador».
  */
 import { z } from "zod";
 
@@ -16,38 +21,105 @@ export const COLORES_ROPA = [
   "#e2b13c", "#3d6fd9", "#d9474f", "#2fa36b", "#8e5bd8", "#f08a3c", "#e6e9f2", "#2b2f45", "#e46fa5", "#28b5c9",
 ] as const;
 
+export const SEXOS = ["hombre", "mujer"] as const;
 export const FORMAS = ["redonda", "ovalada", "cuadrada"] as const;
-export const PEINADOS = ["corto", "largo", "rizado", "coleta", "mono", "cresta", "rapado", "calvo"] as const;
-export const OJOS = ["puntos", "grandes", "felices", "guino", "serios"] as const;
-export const BOCAS = ["sonrisa", "risa", "abierta", "neutra"] as const;
-export const ROPAS = ["camiseta", "sudadera", "camisa", "chaqueta"] as const;
-export const ACCESORIOS = ["ninguno", "lentes", "gorra", "audifonos", "corona"] as const;
+export const PEINADOS = [
+  "corto", "lado", "degradado", "cresta", "rapado", "rizado", "calvo",
+  "largo", "melena", "ondas", "coleta", "trenzas", "mono",
+] as const;
+export const OJOS = ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "pestanas", "delineados"] as const;
+export const BOCAS = ["sonrisa", "risa", "abierta", "neutra", "labios", "beso"] as const;
+export const VELLOS = ["ninguno", "bigote", "barba", "candado"] as const;
+export const ROPAS = ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "blusa", "vestido", "club"] as const;
+export const CABEZAS = ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "lazo", "diadema"] as const;
+export const CARAS = ["ninguno", "lentes", "redondos", "sol", "pecas", "aretes"] as const;
+export const MANOS = ["ninguno", "celular", "camara", "microfono", "claqueta", "cafe"] as const;
+
+export type Sexo = (typeof SEXOS)[number];
+
+/** La playera del Club se desbloquea en este nivel («Creador»). */
+export const NIVEL_PLAYERA_CLUB = 4;
+
+/** Qué piezas puede llevar cada quien. Lo que no está aquí es para los dos. */
+export const PERMITIDO: Record<Sexo, {
+  pelo: readonly (typeof PEINADOS)[number][];
+  ojos: readonly (typeof OJOS)[number][];
+  boca: readonly (typeof BOCAS)[number][];
+  vello: readonly (typeof VELLOS)[number][];
+  ropa: readonly (typeof ROPAS)[number][];
+  cabeza: readonly (typeof CABEZAS)[number][];
+  cara: readonly (typeof CARAS)[number][];
+}> = {
+  hombre: {
+    pelo: ["corto", "lado", "degradado", "cresta", "rapado", "rizado", "calvo"],
+    ojos: ["puntos", "grandes", "felices", "guino", "serios", "cejudos"],
+    boca: ["sonrisa", "risa", "abierta", "neutra"],
+    vello: ["ninguno", "bigote", "barba", "candado"],
+    ropa: ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "club"],
+    cabeza: ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona"],
+    cara: ["ninguno", "lentes", "redondos", "sol", "pecas"],
+  },
+  mujer: {
+    pelo: ["largo", "melena", "ondas", "coleta", "trenzas", "mono", "rizado"],
+    ojos: ["pestanas", "delineados", "puntos", "grandes", "felices", "guino"],
+    boca: ["sonrisa", "labios", "beso", "risa", "abierta"],
+    vello: ["ninguno"],
+    ropa: ["camiseta", "blusa", "vestido", "sudadera", "chaqueta", "club"],
+    cabeza: ["ninguno", "lazo", "diadema", "gorra", "gorro", "sombrero", "audifonos", "corona"],
+    cara: ["ninguno", "aretes", "lentes", "redondos", "sol", "pecas"],
+  },
+};
 
 export const NOMBRES: Record<string, string> = {
+  hombre: "Hombre", mujer: "Mujer",
   redonda: "Redonda", ovalada: "Ovalada", cuadrada: "Cuadrada",
-  corto: "Corto", largo: "Largo", rizado: "Rizado", coleta: "Coleta", mono: "Moño",
-  cresta: "Cresta", rapado: "Rapado", calvo: "Sin pelo",
+  corto: "Corto", lado: "De lado", degradado: "Degradado", cresta: "Cresta", rapado: "Rapado", calvo: "Sin pelo",
+  largo: "Largo", melena: "Melena", ondas: "Ondas", coleta: "Coleta", trenzas: "Trenzas",
+  mono: "Moño", rizado: "Rizado",
   puntos: "Puntitos", grandes: "Grandes", felices: "Felices", guino: "Guiño", serios: "Serios",
-  sonrisa: "Sonrisa", risa: "Risa", abierta: "Asombro", neutra: "Tranquila",
-  camiseta: "Camiseta", sudadera: "Sudadera", camisa: "Camisa", chaqueta: "Chaqueta",
-  ninguno: "Nada", lentes: "Lentes", gorra: "Gorra", audifonos: "Audífonos", corona: "Corona",
+  cejudos: "Cejas pobladas", pestanas: "Pestañas", delineados: "Delineados",
+  sonrisa: "Sonrisa", risa: "Risa", abierta: "Asombro", neutra: "Tranquila", labios: "Labios pintados", beso: "Beso",
+  bigote: "Bigote", barba: "Barba", candado: "Candado",
+  camiseta: "Camiseta", sudadera: "Sudadera", camisa: "Camisa", chaqueta: "Chaqueta", saco: "Traje",
+  blusa: "Blusa", vestido: "Vestido", club: "Playera del Club",
+  ninguno: "Nada",
+  gorra: "Gorra", gorro: "Gorro", sombrero: "Sombrero", audifonos: "Audífonos", corona: "Corona",
+  lazo: "Moño", diadema: "Diadema",
+  lentes: "Lentes", redondos: "Redondos", sol: "De sol", pecas: "Pecas", aretes: "Aretes",
+  celular: "Celular", camara: "Cámara", microfono: "Micrófono", claqueta: "Claqueta", cafe: "Café",
 };
 
 const indice = (max: number) => z.number().int().min(0).max(max - 1);
 
-export const personajeSchema = z.object({
+const forma = z.object({
+  sexo: z.enum(SEXOS),
   piel: indice(PIELES.length),
   forma: z.enum(FORMAS),
   pelo: z.enum(PEINADOS),
   colorPelo: indice(COLORES_PELO.length),
   ojos: z.enum(OJOS),
   boca: z.enum(BOCAS),
+  vello: z.enum(VELLOS),
   ropa: z.enum(ROPAS),
   colorRopa: indice(COLORES_ROPA.length),
-  accesorio: z.enum(ACCESORIOS),
+  cabeza: z.enum(CABEZAS),
+  cara: z.enum(CARAS),
+  mano: z.enum(MANOS),
 });
 
-export type Personaje = z.infer<typeof personajeSchema>;
+export type Personaje = z.infer<typeof forma>;
+
+/** Las piezas que dependen del sexo. */
+const DEL_SEXO = ["pelo", "ojos", "boca", "vello", "ropa", "cabeza", "cara"] as const;
+
+/** Lo que llega del navegador al guardar: cada pieza debe poder llevarla ese sexo. */
+export const personajeSchema = forma.superRefine((p, ctx) => {
+  for (const clave of DEL_SEXO) {
+    if (!(PERMITIDO[p.sexo][clave] as readonly string[]).includes(p[clave])) {
+      ctx.addIssue({ code: "custom", path: [clave], message: "Esa pieza no va con ese personaje" });
+    }
+  }
+});
 
 /** Un número estable a partir de un texto (el id del perfil). */
 function hash(texto: string): number {
@@ -72,21 +144,59 @@ export function azarCon(semilla: string) {
 
 const elegir = <T,>(lista: readonly T[], r: () => number): T => lista[Math.floor(r() * lista.length)];
 
+/**
+ * Cambia lo que no va con su sexo por algo que sí. Se usa al leer de la base, al cambiar
+ * de sexo en el editor y antes de guardar.
+ */
+export function ajustarASexo(p: Personaje): Personaje {
+  const salida = { ...p };
+  const permitido = PERMITIDO[p.sexo];
+  for (const clave of DEL_SEXO) {
+    const lista = permitido[clave] as readonly string[];
+    if (!lista.includes(salida[clave])) (salida as Record<string, unknown>)[clave] = lista[0];
+  }
+  return salida;
+}
+
 /** Un personaje al azar. Con semilla sale siempre el mismo (el de quien aún no diseñó el suyo). */
 export function personajeAlAzar(semilla?: string): Personaje {
   const r = semilla ? azarCon(semilla) : Math.random;
+  const sexo = elegir(SEXOS, r);
+  const p = PERMITIDO[sexo];
   return {
+    sexo,
     piel: Math.floor(r() * PIELES.length),
     forma: elegir(FORMAS, r),
-    pelo: elegir(PEINADOS.filter((p) => p !== "calvo"), r),
-    colorPelo: Math.floor(r() * 6),   // al azar, solo colores de pelo naturales
-    ojos: elegir(OJOS, r),
-    boca: elegir(["sonrisa", "risa", "sonrisa", "neutra"] as const, r),
-    ropa: elegir(ROPAS, r),
+    pelo: elegir(p.pelo.filter((x) => x !== "calvo"), r),
+    colorPelo: Math.floor(r() * 6), // al azar, solo colores de pelo naturales
+    ojos: elegir(p.ojos, r),
+    boca: elegir(p.boca.filter((x) => x !== "abierta" && x !== "beso"), r),
+    vello: sexo === "hombre" ? elegir(["ninguno", "ninguno", "ninguno", "bigote", "barba", "candado"] as const, r) : "ninguno",
+    // La playera del Club no sale sola: se gana.
+    ropa: elegir(p.ropa.filter((x) => x !== "club"), r),
     colorRopa: Math.floor(r() * COLORES_ROPA.length),
-    // La corona no sale sola: es para quien la elige.
-    accesorio: elegir(["ninguno", "ninguno", "ninguno", "lentes", "gorra", "audifonos"] as const, r),
+    // La corona tampoco: es para quien la elige.
+    cabeza: elegir(["ninguno", "ninguno", "ninguno", "gorra", "gorro", "audifonos"] as const, r),
+    cara: elegir(["ninguno", "ninguno", "ninguno", "lentes", "pecas"] as const, r),
+    mano: elegir(["ninguno", "ninguno", "ninguno", "celular", "cafe"] as const, r),
   };
+}
+
+/** Del personaje de antes (un solo «accesorio», sin sexo) a las piezas de ahora. */
+function desdeAntes(crudo: Record<string, unknown>): Record<string, unknown> {
+  const salida = { ...crudo };
+  const acc = crudo.accesorio;
+  if (crudo.cabeza === undefined && (acc === "gorra" || acc === "audifonos" || acc === "corona")) salida.cabeza = acc;
+  if (crudo.cara === undefined && acc === "lentes") salida.cara = "lentes";
+  if (crudo.cabeza === undefined && salida.cabeza === undefined) salida.cabeza = "ninguno";
+  if (crudo.cara === undefined && salida.cara === undefined) salida.cara = "ninguno";
+  if (crudo.mano === undefined) salida.mano = "ninguno";
+  if (crudo.vello === undefined) salida.vello = "ninguno";
+  // Quien lo armó antes de que hubiera sexo: lo dice su peinado.
+  if (crudo.sexo === undefined && typeof crudo.pelo === "string") {
+    salida.sexo = ["largo", "coleta", "mono"].includes(crudo.pelo) ? "mujer" : "hombre";
+  }
+  return salida;
 }
 
 /**
@@ -96,11 +206,32 @@ export function personajeAlAzar(semilla?: string): Personaje {
 export function normalizarPersonaje(guardado: unknown, semilla: string): Personaje {
   const base = personajeAlAzar(semilla);
   if (!guardado || typeof guardado !== "object") return base;
-  const crudo = guardado as Record<string, unknown>;
+  const crudo = desdeAntes(guardado as Record<string, unknown>);
   const salida = { ...base } as Record<string, unknown>;
-  for (const clave of Object.keys(personajeSchema.shape) as (keyof Personaje)[]) {
-    const campo = personajeSchema.shape[clave].safeParse(crudo[clave]);
+  for (const clave of Object.keys(forma.shape) as (keyof Personaje)[]) {
+    const campo = forma.shape[clave].safeParse(crudo[clave]);
     if (campo.success) salida[clave] = campo.data;
   }
-  return salida as Personaje;
+  return ajustarASexo(salida as Personaje);
 }
+
+/**
+ * El personaje de Diego, que guía el recorrido de bienvenida. Sacado de su foto: pelo negro
+ * en degradado con volumen arriba, cejas marcadas, sin barba, sonrisa tranquila y la
+ * playera negra del Club con el logo blanco.
+ */
+export const PERSONAJE_DIEGO: Personaje = {
+  sexo: "hombre",
+  piel: 2,
+  forma: "ovalada",
+  pelo: "degradado",
+  colorPelo: 0,
+  ojos: "cejudos",
+  boca: "sonrisa",
+  vello: "ninguno",
+  ropa: "club",
+  colorRopa: 7,
+  cabeza: "ninguno",
+  cara: "ninguno",
+  mano: "ninguno",
+};

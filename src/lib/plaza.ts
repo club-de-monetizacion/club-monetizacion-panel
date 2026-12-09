@@ -97,3 +97,139 @@ export function armarPlaza(
 
 /** Una semilla nueva para «Ver a otros». */
 export const semillaNueva = () => Math.random().toString(36).slice(2, 8);
+
+/* ── El mundo de la plaza: un espacio fijo en perspectiva ─────────────────────── */
+
+/**
+ * La plaza se dibuja en un mundo de 1200 × 800 visto en perspectiva: el suelo empieza en
+ * `HORIZONTE` (el fondo, lejos) y llega abajo (cerca). Lo lejano se ve más chico: a la
+ * altura `y`, todo se escala por `profundidad(y)` (0.7 al fondo, 1 delante).
+ */
+export const MUNDO = { ancho: 1200, alto: 800, horizonte: 250 } as const;
+
+export function profundidad(y: number) {
+  const t = (y - MUNDO.horizonte) / (MUNDO.alto - MUNDO.horizonte);
+  return 0.7 + 0.3 * Math.max(0, Math.min(1, t));
+}
+
+/** Dónde acaba el suelo por los lados a la altura `y` (empiezan las paredes). */
+export const bordeSuelo = (y: number) => (MUNDO.ancho / 2) * (1 - profundidad(y));
+
+/* ── Las escenas: qué hace la gente en cada plaza ──────────────────────────────── */
+
+/**
+ * Lo que se hace en cada lugar de la plaza. La central es un parque (bancas, mesas para
+ * charlar, un set de grabación, fotos y la fuente); las de cada red tienen lo suyo: sets y
+ * podcasts en YouTube, pistas de baile en TikTok, fotos y selfis en Instagram, directos en
+ * Facebook.
+ */
+export type TipoGrupo = "fuente" | "banca" | "charla" | "foto" | "graba" | "baila" | "envivo" | "selfie" | "podcast";
+
+/** Un lugar fijo de la plaza: qué es y dónde está (los pies, en coordenadas del mundo). */
+export type Puesto = { tipo: TipoGrupo; x: number; y: number };
+
+export type Grupo = { tipo: TipoGrupo; gente: FilaTabla[]; clave: string; puesto: number };
+
+/** Cuántas personas caben en cada lugar. */
+export const GENTE_POR_GRUPO: Record<TipoGrupo, number> = {
+  fuente: 0, banca: 2, charla: 2, foto: 2, graba: 2, baila: 2, envivo: 1, selfie: 1, podcast: 2,
+};
+
+/**
+ * Los lugares de cada plaza, **en el orden en que se llenan**. Siempre están dibujados,
+ * aunque no haya nadie: una banca vacía, un set esperando a su creador.
+ */
+export const PUESTOS: Record<Zona, Puesto[]> = {
+  central: [
+    { tipo: "fuente", x: 600, y: 505 },
+    { tipo: "graba", x: 255, y: 615 },
+    { tipo: "charla", x: 945, y: 615 },
+    { tipo: "banca", x: 300, y: 395 },
+    { tipo: "foto", x: 905, y: 395 },
+    { tipo: "charla", x: 290, y: 292 },
+    { tipo: "banca", x: 910, y: 292 },
+  ],
+  youtube: [
+    { tipo: "graba", x: 270, y: 420 },
+    { tipo: "podcast", x: 255, y: 640 },
+    { tipo: "graba", x: 930, y: 420 },
+    { tipo: "charla", x: 945, y: 640 },
+    { tipo: "banca", x: 300, y: 295 },
+    { tipo: "charla", x: 900, y: 295 },
+  ],
+  tiktok: [
+    { tipo: "baila", x: 260, y: 600 },
+    { tipo: "graba", x: 600, y: 470 },
+    { tipo: "baila", x: 940, y: 600 },
+    { tipo: "selfie", x: 290, y: 330 },
+    { tipo: "charla", x: 910, y: 330 },
+    { tipo: "baila", x: 600, y: 700 },
+  ],
+  instagram: [
+    { tipo: "selfie", x: 600, y: 520 },
+    { tipo: "foto", x: 270, y: 420 },
+    { tipo: "foto", x: 930, y: 420 },
+    { tipo: "banca", x: 255, y: 650 },
+    { tipo: "charla", x: 945, y: 650 },
+    { tipo: "selfie", x: 290, y: 295 },
+    { tipo: "charla", x: 910, y: 295 },
+  ],
+  facebook: [
+    { tipo: "envivo", x: 270, y: 420 },
+    { tipo: "charla", x: 600, y: 520 },
+    { tipo: "envivo", x: 930, y: 420 },
+    { tipo: "banca", x: 255, y: 650 },
+    { tipo: "charla", x: 945, y: 650 },
+    { tipo: "envivo", x: 300, y: 295 },
+    { tipo: "charla", x: 900, y: 295 },
+  ],
+};
+
+/**
+ * Reparte a la gente que pasea en los lugares de la plaza, en su orden, y deja a unos
+ * cuantos caminando. Es estable: la misma gente en el mismo orden da las mismas escenas.
+ * Solo devuelve los lugares con alguien (y la fuente); los vacíos se dibujan igual.
+ */
+export function armarEscenas(gente: FilaTabla[], zona: Zona): { grupos: Grupo[]; paseantes: FilaTabla[] } {
+  const grupos: Grupo[] = [];
+  // Siempre quedan unos cuantos caminando: una plaza sin paseo se ve quieta.
+  const reserva = gente.length >= 6 ? 2 : gente.length >= 3 ? 1 : 0;
+  let i = 0;
+  for (const [n, { tipo }] of PUESTOS[zona].entries()) {
+    const cuantos = GENTE_POR_GRUPO[tipo];
+    if (cuantos > 0 && gente.length - i - cuantos < reserva) continue;
+    grupos.push({ tipo, gente: gente.slice(i, i + cuantos), clave: `${tipo}-${n}`, puesto: n });
+    i += cuantos;
+  }
+  return { grupos, paseantes: gente.slice(i) };
+}
+
+/**
+ * Por dónde pasea la gente que no está en ningún lugar: carriles delante, y si hay mucha,
+ * a los lados de la fuente. Devuelve los pies de cada quien en coordenadas del mundo.
+ */
+export function sitiosDePaseo(cuantos: number, semilla: string): { x: number; y: number }[] {
+  // `evitar`: el tramo del centro donde no se para nadie (delante del lugar principal).
+  const carriles: { y: number; desde: number; hasta: number; evitar?: [number, number] }[] = [
+    { y: 752, desde: 430, hasta: 770 },
+    { y: 760, desde: 70, hasta: 1130, evitar: [400, 800] },
+    // A los lados del centro (donde está la fuente o el lugar principal), no delante de él
+    { y: 548, desde: 360, hasta: 840, evitar: [470, 730] },
+  ];
+  const r = azarCon(`paseo:${semilla}`);
+  const porCarril = carriles.map(() => 0);
+  for (let i = 0; i < cuantos; i++) porCarril[i < 2 ? i : i % 3]++;
+  const sitios: { x: number; y: number }[] = [];
+  carriles.forEach((c, k) => {
+    const n = porCarril[k];
+    for (let j = 0; j < n; j++) {
+      let x = c.desde + ((j + 0.5) / n) * (c.hasta - c.desde) + (r() - 0.5) * 40;
+      if (c.evitar && x > c.evitar[0] && x < c.evitar[1]) {
+        const medio = (c.evitar[0] + c.evitar[1]) / 2;
+        x = x < medio ? c.evitar[0] - (medio - x) / 3 : c.evitar[1] + (x - medio) / 3;
+      }
+      sitios.push({ x, y: c.y + (r() - 0.5) * 12 });
+    }
+  });
+  return sitios;
+}

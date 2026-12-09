@@ -22,12 +22,12 @@ export default async function MisPaginas() {
         Icono={UserRound}
         titulo={<>Tus redes y <em>tu perfil</em></>}
         texto={
-          "Anota cuántos seguidores tienes cada vez que quieras: cada avance queda guardado y cuenta para tus insignias." +
+          "Anota cuántos seguidores tienes cada vez que quieras: cada avance queda guardado y cuenta para tus insignias. Aquí mismo reclamas tus videos con más vistas. Si tienes más de una cuenta de la misma red, agrégalas todas." +
           (youtubeDisponible() ? " Los canales de YouTube se pueden leer solos." : " Por ahora las cifras se anotan a mano.")
         }
       />
 
-      <PaginasManager cuentas={perfil.cuentas} youtubeAuto={youtubeDisponible()} />
+      <PaginasManager cuentas={perfil.cuentas} youtubeAuto={youtubeDisponible()} claves={perfil.logros.map((l) => l.clave)} />
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">Mi perfil de creador</h2>
