@@ -7,7 +7,7 @@ import { ArrowRight, Crown, EyeOff, Hand, Search, Shirt, Shuffle, Users, X } fro
 import type { RedSocial } from "@prisma/client";
 import type { FilaTabla } from "@/lib/desafios-data";
 import { RED_INFO, abreviar, entero } from "@/lib/desafios";
-import { MUNDO, PUESTOS, ZONAS, armarEscenas, profundidad, semillaNueva, sitiosDePaseo, type Grupo, type Plaza, type Zona } from "@/lib/plaza";
+import { MUNDO, PALCO_FUNDADOR, PUESTOS, ZONAS, armarEscenas, profundidad, semillaNueva, sitiosDePaseo, type Grupo, type Plaza, type Zona } from "@/lib/plaza";
 import type { Personaje } from "@/lib/personaje";
 import { CabeceraSeccion } from "./cabecera-seccion";
 import { ChipDemo } from "./chip-demo";
@@ -156,7 +156,7 @@ export function PlazaVista({
   const router = useRouter();
   const [elegido, setElegido] = useState<string | null>(null);
   const [ancho, setAncho] = useState(1000);
-  const { zona, vip, gente, total, conteos, esMuestra, coincidencias } = plaza;
+  const { zona, fundador, vip, gente, total, conteos, esMuestra, coincidencias } = plaza;
   const hayAlguien = vip.length + gente.length > 0;
   const hayEscena = hayAlguien;
   const info = ZONAS.find((z) => z.id === zona)!;
@@ -215,7 +215,7 @@ export function PlazaVista({
   // Con una búsqueda, todos caminan: así se encuentra a quien se busca.
   const { grupos, paseantes } = useMemo(() => (busca ? { grupos: [], paseantes: gente } : armarEscenas(gente, zona)), [gente, zona, busca]);
   const sitios = useMemo(() => sitiosDePaseo(paseantes.length, zona), [paseantes.length, zona]);
-  const fila = [...vip, ...gente].find((h) => h.id === elegido) ?? null;
+  const fila = [...(fundador ? [fundador] : []), ...vip, ...gente].find((h) => h.id === elegido) ?? null;
   /** Los pies en (x, y) del mundo: dónde va la envoltura de alguien (con su nombre debajo). */
   const pie = (x: number, y: number, extra = 0): React.CSSProperties => ({ left: x * s, bottom: H - y * s - ETIQUETA - extra });
 
@@ -258,6 +258,10 @@ export function PlazaVista({
     );
   };
 
+  /** Lo más arriba que puede caer alguien que está parado en `y`: donde acaba el suelo
+   *  (el horizonte, con un margen para no quedar pegado a la pared del fondo). */
+  const piso = (y: number) => -Math.max(0, y - MUNDO.horizonte - 24) * s;
+
   /** Para las escenas: la persona entera, ya lista para agarrarla. */
   const pintaEnGrupo = (z: number, tamano: number): PintaPersona =>
     function pintaPersona(f, { mano, rol, extra, retraso }) {
@@ -267,6 +271,8 @@ export function PlazaVista({
           etiqueta={`Ver a ${f.nombre}, nivel ${f.nivel.numero}. Arrástralo para moverlo.`}
           className={cn(elegido === f.id && "plaza-elegida")}
           z={z}
+          escala={s}
+          piso={piso(z)}
         >
           {persona(f, tamano, "vivo", retraso, {
             mano,
@@ -417,6 +423,8 @@ export function PlazaVista({
                   etiqueta={`Ver a ${f.nombre}, puesto ${i + 1} de la zona VIP`}
                   className={cn("plaza-vip", elegido === f.id && "plaza-elegida")}
                   z={Y_VIP + 30}
+                  escala={s}
+                  piso={piso(Y_VIP)}
                 >
                   {persona(f, Math.round((i === 0 ? 128 : 112) * profundidad(Y_VIP) * s), "vivo", -i * 0.9, {
                     extra: (
@@ -451,6 +459,41 @@ export function PlazaVista({
               );
             })}
 
+            {/* El palco del fundador: Diego enseña, no compite (no está en la tabla ni en el VIP) */}
+            {fundador && (
+              <div className="absolute flex w-0 justify-center" style={pie(PALCO_FUNDADOR.x, PALCO_FUNDADOR.y, 4)}>
+                <svg
+                  aria-hidden
+                  className="pointer-events-none absolute"
+                  viewBox="0 0 200 70"
+                  style={{ width: 170 * s, bottom: (ETIQUETA - 22) * s, zIndex: Math.round(PALCO_FUNDADOR.y) - 1 }}
+                >
+                  <ellipse cx="100" cy="50" rx="92" ry="16" fill="rgba(0,0,0,0.45)" />
+                  <ellipse cx="100" cy="40" rx="86" ry="18" fill="#8a6a1f" />
+                  <ellipse cx="100" cy="34" rx="86" ry="18" fill="#f2c14e" />
+                  <ellipse cx="100" cy="34" rx="70" ry="12" fill="#ffe7a0" opacity="0.55" className="esc-brillo" />
+                </svg>
+                <Movible
+                  alPulsar={() => setElegido(fundador.id)}
+                  etiqueta={`Ver a ${fundador.nombre}, fundador del Club. Arrástralo para moverlo.`}
+                  className={cn("plaza-fundador", elegido === fundador.id && "plaza-elegida")}
+                  z={Math.round(PALCO_FUNDADOR.y)}
+                  escala={s}
+                  piso={piso(PALCO_FUNDADOR.y)}
+                >
+                  <span className="plaza-corona" aria-hidden>
+                    <Crown className="h-4 w-4" />
+                  </span>
+                  <span className="block transition-transform duration-200 group-hover:-translate-y-1.5">
+                    <PersonajeSvg personaje={fundador.personaje} tamano={Math.round(96 * s)} animado="vivo" />
+                  </span>
+                  <span className="plaza-nombre mt-0.5 rounded-full bg-[linear-gradient(90deg,#f2c14e,#e2b13c)] px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#1a1200] shadow">
+                    {fundador.nombre.split(" ")[0]} · Fundador
+                  </span>
+                </Movible>
+              </div>
+            )}
+
             {/* Quien no está en ningún lugar, pasea */}
             {paseantes.map((f, i) => {
               const sitio = sitios[i];
@@ -463,6 +506,8 @@ export function PlazaVista({
                     etiqueta={`Ver a ${f.nombre}, nivel ${f.nivel.numero}. Arrástralo para moverlo.`}
                     className={cn("plaza-persona", elegido === f.id && "plaza-elegida")}
                     z={Math.round(sitio.y)}
+                    escala={s}
+                    piso={piso(sitio.y)}
                   >
                     <span
                       className="plaza-paseo flex flex-col items-center"

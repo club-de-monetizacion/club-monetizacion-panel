@@ -13,7 +13,8 @@
 export type Sonido =
   | "pop" | "no" | "dados" | "guardado" | "logro" | "nivel"
   | "agarra" | "lanza" | "rebote" | "aterriza" | "mareo"
-  | "chapoteo" | "campana" | "foto" | "pasos" | "luz" | "aplauso" | "pagina";
+  | "chapoteo" | "campana" | "foto" | "pasos" | "luz" | "aplauso" | "pagina"
+  | "brindis" | "claqueta" | "musica" | "onair" | "risas" | "corazones" | "fuego" | "golpe" | "levanta" | "desbloqueo";
 
 const CLAVE = "desafios:sonido";
 const EVENTO = "desafios:sonido-cambia";
@@ -124,6 +125,58 @@ function ruido(
 const DO = 523.25, MI = 659.25, SOL = 783.99, DO2 = 1046.5, MI2 = 1318.5, SOL2 = 1568;
 
 const SONIDOS: Record<Sonido, (c: AudioContext, fuerza: number) => void> = {
+  /** Dos copas que chocan */
+  brindis: (c) => {
+    tono(c, { f: 2093, d: 0.35, onda: "sine", vol: 0.22 });
+    tono(c, { f: 2637, t: 0.005, d: 0.3, onda: "sine", vol: 0.14 });
+    tono(c, { f: 2349, t: 0.14, d: 0.4, onda: "sine", vol: 0.16 });
+  },
+  /** ¡Acción! El chasquido de la claqueta */
+  claqueta: (c) => {
+    ruido(c, { d: 0.05, filtro: "highpass", f: 1800, vol: 0.55 });
+    tono(c, { f: 300, f2: 120, d: 0.06, onda: "square", vol: 0.12 });
+  },
+  /** Un compás bailable: bombo y un arpegio */
+  musica: (c) => {
+    [0, 0.24, 0.48, 0.72].forEach((t) => tono(c, { f: 110, f2: 50, t, d: 0.14, onda: "sine", vol: 0.45 }));
+    [DO, MI, SOL, DO2, SOL, MI, DO2, MI2].forEach((f, i) => tono(c, { f, t: i * 0.12, d: 0.11, onda: "square", vol: 0.07 }));
+  },
+  /** El pitido de «al aire» */
+  onair: (c) => {
+    tono(c, { f: 1000, d: 0.12, onda: "sine", vol: 0.2 });
+    tono(c, { f: 1000, t: 0.18, d: 0.25, onda: "sine", vol: 0.2 });
+  },
+  /** Jajaja: saltitos de tono */
+  risas: (c) => {
+    for (let i = 0; i < 5; i++) tono(c, { f: 520 + (i % 2) * 90, f2: 420, t: i * 0.09, d: 0.07, onda: "triangle", vol: 0.2 });
+  },
+  /** Corazones que suben en un directo */
+  corazones: (c) => {
+    [DO2, MI2, SOL2].forEach((f, i) => tono(c, { f, f2: f * 1.06, t: i * 0.07, d: 0.12, onda: "sine", vol: 0.18 }));
+  },
+  /** La flamita de ánimos: un soplo que prende y chisporrotea */
+  fuego: (c) => {
+    ruido(c, { d: 0.45, filtro: "lowpass", f: 400, f2: 2400, vol: 0.4 });
+    tono(c, { f: 180, f2: 420, d: 0.3, onda: "sawtooth", vol: 0.06 });
+    for (let i = 0; i < 6; i++) ruido(c, { t: 0.15 + i * 0.06, d: 0.02, filtro: "highpass", f: 3000 + i * 400, vol: 0.18 });
+    tono(c, { f: SOL, t: 0.2, d: 0.12, onda: "triangle", vol: 0.2 });
+    tono(c, { f: DO2, t: 0.3, d: 0.2, onda: "triangle", vol: 0.2 });
+  },
+  /** Cae al suelo de golpe */
+  golpe: (c, fuerza) => {
+    tono(c, { f: 140, f2: 55, d: 0.16, onda: "sine", vol: 0.3 + fuerza * 0.4 });
+    ruido(c, { d: 0.08, filtro: "lowpass", f: 600, vol: 0.2 + fuerza * 0.2 });
+  },
+  /** Se levanta y se sacude */
+  levanta: (c) => {
+    ruido(c, { d: 0.18, filtro: "bandpass", f: 900, f2: 2600, q: 2, vol: 0.18 });
+    tono(c, { f: 440, f2: 660, t: 0.08, d: 0.12, onda: "triangle", vol: 0.15 });
+  },
+  /** Algo nuevo se desbloquea (prendas por nivel) */
+  desbloqueo: (c) => {
+    [SOL, DO2, MI2, SOL2].forEach((f, i) => tono(c, { f, t: i * 0.06, d: 0.25, onda: "triangle", vol: 0.18 }));
+    ruido(c, { t: 0.2, d: 0.35, filtro: "highpass", f: 5000, vol: 0.1 });
+  },
   pop: (c) => tono(c, { f: 620, f2: 940, d: 0.08, onda: "triangle", vol: 0.35 }),
   no: (c) => {
     tono(c, { f: 220, f2: 180, d: 0.12, onda: "square", vol: 0.12 });

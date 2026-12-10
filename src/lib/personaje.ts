@@ -9,36 +9,98 @@
  *
  * Hay piezas **solo de hombre** (barba, cejas pobladas, traje…) y **solo de mujer**
  * (melena, trenzas, pestañas, labios pintados, vestido…): `PERMITIDO` dice cuáles.
- * Y una prenda que **se gana**: la playera del Club, desde el nivel «Creador».
+ * Caras, pieles, peinados, ojos y bocas están **siempre desbloqueados**. Las prendas de los
+ * niveles del Club **se ganan** (`NIVEL_PIEZA`): la playera del Club en «Creador», y de ahí
+ * para arriba una por nivel, cada una con su efecto (`efectosDe`): estela en Constante e
+ * Influyente, destello en Estrella y Referente, aura en Titán y Leyenda. El servidor lo
+ * comprueba al guardar (`nivelRequerido`).
  */
 import { z } from "zod";
 
-export const PIELES = ["#ffe0c7", "#f6c9a0", "#e8b083", "#d29468", "#b5764c", "#8d5634", "#6b3e24", "#4a2a18"] as const;
+// Se añade siempre al final: lo guardado es la posición en la lista.
+export const PIELES = [
+  "#ffe0c7", "#f6c9a0", "#e8b083", "#d29468", "#b5764c", "#8d5634", "#6b3e24", "#4a2a18",
+  "#fff1e6", "#f1c27d", "#c68642", "#3b2416",
+] as const;
 export const COLORES_PELO = [
   "#1d1714", "#4a3020", "#8a5a33", "#c9873e", "#e8c36a", "#b8b8c0", "#d94f5c", "#4f7bd9", "#7c5cd6", "#3fb59a",
+  "#f2efe8", "#ff8fc7", "#ff7a2f", "#9be15d",
 ] as const;
 export const COLORES_ROPA = [
   "#e2b13c", "#3d6fd9", "#d9474f", "#2fa36b", "#8e5bd8", "#f08a3c", "#e6e9f2", "#2b2f45", "#e46fa5", "#28b5c9",
 ] as const;
 
 export const SEXOS = ["hombre", "mujer"] as const;
-export const FORMAS = ["redonda", "ovalada", "cuadrada"] as const;
+export const FORMAS = ["redonda", "ovalada", "cuadrada", "corazon", "alargada"] as const;
 export const PEINADOS = [
   "corto", "lado", "degradado", "cresta", "rapado", "rizado", "calvo",
   "largo", "melena", "ondas", "coleta", "trenzas", "mono",
+  "afro", "rastas", "chongo", "bob", "chonguitos", "flequillo",
 ] as const;
-export const OJOS = ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "pestanas", "delineados"] as const;
-export const BOCAS = ["sonrisa", "risa", "abierta", "neutra", "labios", "beso"] as const;
+export const OJOS = ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "pestanas", "delineados", "brillantes", "dormilones"] as const;
+export const BOCAS = ["sonrisa", "risa", "abierta", "neutra", "labios", "beso", "lengua", "sonrisota"] as const;
 export const VELLOS = ["ninguno", "bigote", "barba", "candado"] as const;
-export const ROPAS = ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "blusa", "vestido", "club"] as const;
-export const CABEZAS = ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "lazo", "diadema"] as const;
-export const CARAS = ["ninguno", "lentes", "redondos", "sol", "pecas", "aretes"] as const;
+export const ROPAS = [
+  "camiseta", "sudadera", "camisa", "chaqueta", "saco", "blusa", "vestido", "club",
+  "constante", "influyente", "titan",
+] as const;
+export const CABEZAS = [
+  "ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "lazo", "diadema",
+  "brote", "safari", "estrella", "leyenda",
+] as const;
+export const CARAS = ["ninguno", "lentes", "redondos", "sol", "pecas", "aretes", "referente"] as const;
 export const MANOS = ["ninguno", "celular", "camara", "microfono", "claqueta", "cafe"] as const;
 
 export type Sexo = (typeof SEXOS)[number];
 
 /** La playera del Club se desbloquea en este nivel («Creador»). */
 export const NIVEL_PLAYERA_CLUB = 4;
+
+/**
+ * Las piezas que se ganan subiendo de nivel, cada una con el tema de su nivel del Club.
+ * Lo que no está aquí está siempre desbloqueado.
+ */
+export const NIVEL_PIEZA: Record<string, number> = {
+  brote: 2, // Brote: un brotecito en la cabeza
+  safari: 3, // Explorador: sombrero de explorador
+  club: NIVEL_PLAYERA_CLUB, // Creador: la playera del Club
+  constante: 5, // Constante: chaqueta con estela de fuego
+  influyente: 6, // Influyente: chaqueta de lentejuelas con estela de corazones
+  estrella: 7, // Estrella: tiara de estrella con destello
+  referente: 8, // Referente: gafas de oro con destello
+  titan: 9, // Titán: armadura con capa y aura eléctrica
+  leyenda: 10, // Leyenda: corona de fuego flotante y aura holográfica
+};
+
+/** Lo que dice cada pieza ganada al desbloquearla. */
+export const EFECTO_PIEZA: Record<string, string> = {
+  constante: "Estela de fuego",
+  influyente: "Estela de corazones",
+  estrella: "Destello de estrella",
+  referente: "Destello dorado",
+  titan: "Aura eléctrica y capa",
+  leyenda: "Aura holográfica",
+};
+
+/** El nivel que pide un personaje para poder llevarlo (1 si no lleva nada ganado). */
+export function nivelRequerido(p: Pick<Personaje, "ropa" | "cabeza" | "cara" | "mano">): number {
+  return Math.max(1, ...[p.ropa, p.cabeza, p.cara, p.mano].map((v) => NIVEL_PIEZA[v] ?? 1));
+}
+
+export type Efectos = {
+  estela: "constante" | "influyente" | null;
+  destello: "estrella" | "referente" | null;
+  aura: "titan" | "leyenda" | null;
+};
+
+/** Los efectos que traen las piezas ganadas que lleva puestas. */
+export function efectosDe(p: Pick<Personaje, "ropa" | "cabeza" | "cara">): Efectos {
+  return {
+    estela: p.ropa === "constante" || p.ropa === "influyente" ? p.ropa : null,
+    destello: p.cabeza === "estrella" ? "estrella" : p.cara === "referente" ? "referente" : null,
+    aura: p.cabeza === "leyenda" ? "leyenda" : p.ropa === "titan" ? "titan" : null,
+  };
+}
 
 /** Qué piezas puede llevar cada quien. Lo que no está aquí es para los dos. */
 export const PERMITIDO: Record<Sexo, {
@@ -51,28 +113,32 @@ export const PERMITIDO: Record<Sexo, {
   cara: readonly (typeof CARAS)[number][];
 }> = {
   hombre: {
-    pelo: ["corto", "lado", "degradado", "cresta", "rapado", "rizado", "calvo"],
-    ojos: ["puntos", "grandes", "felices", "guino", "serios", "cejudos"],
-    boca: ["sonrisa", "risa", "abierta", "neutra"],
+    pelo: ["corto", "lado", "degradado", "cresta", "rapado", "rizado", "afro", "rastas", "chongo", "calvo"],
+    ojos: ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "brillantes", "dormilones"],
+    boca: ["sonrisa", "risa", "abierta", "neutra", "sonrisota", "lengua"],
     vello: ["ninguno", "bigote", "barba", "candado"],
-    ropa: ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "club"],
-    cabeza: ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona"],
-    cara: ["ninguno", "lentes", "redondos", "sol", "pecas"],
+    ropa: ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "club", "constante", "influyente", "titan"],
+    cabeza: ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
+    cara: ["ninguno", "lentes", "redondos", "sol", "pecas", "referente"],
   },
   mujer: {
-    pelo: ["largo", "melena", "ondas", "coleta", "trenzas", "mono", "rizado"],
-    ojos: ["pestanas", "delineados", "puntos", "grandes", "felices", "guino"],
-    boca: ["sonrisa", "labios", "beso", "risa", "abierta"],
+    pelo: ["largo", "melena", "ondas", "coleta", "trenzas", "mono", "bob", "chonguitos", "flequillo", "afro", "rastas", "rizado"],
+    ojos: ["pestanas", "delineados", "brillantes", "puntos", "grandes", "felices", "guino", "dormilones"],
+    boca: ["sonrisa", "labios", "beso", "risa", "abierta", "sonrisota", "lengua"],
     vello: ["ninguno"],
-    ropa: ["camiseta", "blusa", "vestido", "sudadera", "chaqueta", "club"],
-    cabeza: ["ninguno", "lazo", "diadema", "gorra", "gorro", "sombrero", "audifonos", "corona"],
-    cara: ["ninguno", "aretes", "lentes", "redondos", "sol", "pecas"],
+    ropa: ["camiseta", "blusa", "vestido", "sudadera", "chaqueta", "club", "constante", "influyente", "titan"],
+    cabeza: ["ninguno", "lazo", "diadema", "gorra", "gorro", "sombrero", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
+    cara: ["ninguno", "aretes", "lentes", "redondos", "sol", "pecas", "referente"],
   },
 };
 
 export const NOMBRES: Record<string, string> = {
   hombre: "Hombre", mujer: "Mujer",
-  redonda: "Redonda", ovalada: "Ovalada", cuadrada: "Cuadrada",
+  redonda: "Redonda", ovalada: "Ovalada", cuadrada: "Cuadrada", corazon: "Corazón", alargada: "Alargada",
+  afro: "Afro", rastas: "Rastas", chongo: "Chongo", bob: "Bob", chonguitos: "Chonguitos", flequillo: "Flequillo",
+  brillantes: "Brillantes", dormilones: "Dormilones", lengua: "Lengua", sonrisota: "Sonrisota",
+  constante: "Chaqueta Constante", influyente: "Chaqueta Influyente", titan: "Armadura Titán",
+  brote: "Brote", safari: "Explorador", estrella: "Tiara Estrella", leyenda: "Corona Leyenda", referente: "Gafas Referente",
   corto: "Corto", lado: "De lado", degradado: "Degradado", cresta: "Cresta", rapado: "Rapado", calvo: "Sin pelo",
   largo: "Largo", melena: "Melena", ondas: "Ondas", coleta: "Coleta", trenzas: "Trenzas",
   mono: "Moño", rizado: "Rizado",
@@ -173,7 +239,7 @@ export function personajeAlAzar(semilla?: string): Personaje {
     boca: elegir(p.boca.filter((x) => x !== "abierta" && x !== "beso"), r),
     vello: sexo === "hombre" ? elegir(["ninguno", "ninguno", "ninguno", "bigote", "barba", "candado"] as const, r) : "ninguno",
     // La playera del Club no sale sola: se gana.
-    ropa: elegir(p.ropa.filter((x) => x !== "club"), r),
+    ropa: elegir(p.ropa.filter((x) => !NIVEL_PIEZA[x]), r),
     colorRopa: Math.floor(r() * COLORES_ROPA.length),
     // La corona tampoco: es para quien la elige.
     cabeza: elegir(["ninguno", "ninguno", "ninguno", "gorra", "gorro", "audifonos"] as const, r),

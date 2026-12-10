@@ -234,6 +234,27 @@ function IconoTienda({ icono, x, y, tono }: { icono: Icono; x: number; y: number
   }
 }
 
+/**
+ * Algo del decorado que se puede tocar: suena y se mueve (el árbol se sacude, la farola
+ * parpadea, la pantalla destella). La animación sale de `clase` (`globals.css`).
+ */
+function Tocable({ children, sonido, clase }: { children: ReactNode; sonido: Parameters<typeof sonar>[0]; clase: string }) {
+  const [n, setN] = useState(0);
+  return (
+    <g
+      className="plaza-tocable pointer-events-auto"
+      onClick={() => {
+        sonar(sonido);
+        setN((x) => x + 1);
+      }}
+    >
+      <g key={n} className={n > 0 ? clase : undefined}>
+        {children}
+      </g>
+    </g>
+  );
+}
+
 /** Las cuatro tiendas del fondo: dos a cada lado del escenario. Suenan al tocarlas. */
 function Tiendas({ zona, tono, fachada }: { zona: Exclude<Zona, "central">; tono: string; fachada: string }) {
   const [tocada, setTocada] = useState<{ i: number; n: number } | null>(null);
@@ -317,11 +338,11 @@ function TarimaVip({ tono }: { tono: string }) {
 /** La pantalla grande detrás del escenario, con el logo de la plaza. */
 function Pantalla({ logo, tono, marco = "#0b0d18" }: { logo: string; tono: string; marco?: string }) {
   return (
-    <g>
+    <Tocable sonido="aplauso" clase="plaza-destella">
       <rect x="452" y="42" width="296" height="176" rx="8" fill={marco} stroke={tono} strokeWidth="3" />
       <rect x="462" y="52" width="276" height="156" rx="4" fill={tono} fillOpacity="0.14" className="esc-brillo" />
       <image href={logo} x="556" y="86" width="88" height="88" />
-    </g>
+    </Tocable>
   );
 }
 
@@ -332,10 +353,12 @@ function Arbol({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${k})`}>
       <ellipse cx="0" cy="0" rx="34" ry="8" fill="rgba(0,0,0,0.35)" />
-      <rect x="-6" y="-60" width="12" height="60" rx="3" fill="#5b3b28" />
-      <circle cx="0" cy="-92" r="44" fill="#1f6b52" />
-      <circle cx="-16" cy="-104" r="24" fill="#2a8a68" />
-      <circle cx="18" cy="-80" r="20" fill="#25795d" />
+      <Tocable sonido="pagina" clase="plaza-sacude">
+        <rect x="-6" y="-60" width="12" height="60" rx="3" fill="#5b3b28" />
+        <circle cx="0" cy="-92" r="44" fill="#1f6b52" />
+        <circle cx="-16" cy="-104" r="24" fill="#2a8a68" />
+        <circle cx="18" cy="-80" r="20" fill="#25795d" />
+      </Tocable>
     </g>
   );
 }
@@ -344,10 +367,12 @@ function Farola({ x, y }: { x: number; y: number }) {
   const k = profundidad(y);
   return (
     <g transform={`translate(${x} ${y}) scale(${k})`}>
-      <circle cx="0" cy="-150" r="30" fill="#f2c14e" opacity="0.16" className="plaza-luz" />
-      <rect x="-3" y="-146" width="6" height="146" fill="#2c3352" />
-      <rect x="-11" y="-162" width="22" height="20" rx="5" fill="#f2c14e" />
-      <rect x="-9" y="-4" width="18" height="6" rx="2" fill="#2c3352" />
+      <Tocable sonido="luz" clase="plaza-parpadea">
+        <circle cx="0" cy="-150" r="30" fill="#f2c14e" opacity="0.16" className="plaza-luz" />
+        <rect x="-3" y="-146" width="6" height="146" fill="#2c3352" />
+        <rect x="-11" y="-162" width="22" height="20" rx="5" fill="#f2c14e" />
+        <rect x="-9" y="-4" width="18" height="6" rx="2" fill="#2c3352" />
+      </Tocable>
     </g>
   );
 }
@@ -398,8 +423,10 @@ function Central({ tono }: { tono: string }) {
           <rect x={x - 14} y="170" width="28" height="36" rx="3" fill="#f2c14e" opacity="0.22" />
         </g>
       ))}
-      <circle cx="600" cy="62" r="30" fill="#0b0f26" stroke={tono} strokeWidth="2" />
-      <image href="/branding/logo-club.png" x="574" y="36" width="52" height="52" />
+      <Tocable sonido="campana" clase="plaza-destella">
+        <circle cx="600" cy="62" r="30" fill="#0b0f26" stroke={tono} strokeWidth="2" />
+        <image href="/branding/logo-club.png" x="574" y="36" width="52" height="52" />
+      </Tocable>
       {/* jardín a los lados, con setos que siguen el borde de la plaza */}
       <polygon points={pts([[0, HOR - 20], [atrasI, HOR], [0, AL]])} fill="#123b33" />
       <polygon points={pts([[AN, HOR - 20], [AN - atrasI, HOR], [AN, AL]])} fill="#123b33" />

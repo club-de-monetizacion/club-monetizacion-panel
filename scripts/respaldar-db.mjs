@@ -40,6 +40,7 @@ const MODELOS = [
   "plannerDoc",   // el YouTube Planner: secciones, permisos e imágenes (img/<huella>)
   // Desafíos
   "perfilCreador", "cuentaSocial", "avanceCuenta", "logroCreador", "ingresoCreador",
+  "animoCreador", "ajusteApp",
 ];
 
 const datos = {};

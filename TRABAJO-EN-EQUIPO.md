@@ -331,6 +331,13 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
     por navegador, se omite, y se repite con «Tutorial» en la barra.
   - **Portada por nivel** (`escenario-nivel.tsx`): de un celular en un tripié (Semilla) a un
     escenario con público (Leyenda), en Mi camino y en la ficha.
+- **v1.17 (9 dic 2026, sin publicar): Diego fundador, ánimos, tutorial simulado, plaza interactiva y ropa por nivel.**
+  - **Esquema (con respaldo previo):** columna `PerfilCreador.fundador` y tabla `AnimoCreador` (uno por persona, creador y día). Solo añade.
+  - **Diego** tiene perfil (`scripts/desafios-diego.mts`, cifras públicas de hoy + historia simulada). Hoy está **oculto** (`--oculto`); al publicar, correr el script sin `--oculto`. Fundador = fuera de la clasificación y del VIP; palco propio en la plaza y tarjeta arriba de la clasificación.
+  - **Ánimos:** flamita en la ficha (`boton-animo.tsx`, acción `echarAnimo`).
+  - **Tutorial:** simulación con mano «aquí le picas» sobre el perfil de Diego.
+  - **Plaza:** lanzar con física (aplastón, rebotes, rueda, se levanta) y **regresa caminando** a su sitio; no cae fuera del suelo. Cada lugar y el decorado se pulsan con sonido y animación.
+  - **Personaje:** más caras, pieles, pelos, ojos y bocas (siempre abiertos) y una prenda por nivel con efecto (`NIVEL_PIEZA`, `efectosDe`), validada en el servidor (`nivelRequerido`).
 - **Modo mantenimiento (9 dic 2026):** un administrador lo pone o lo quita en **Moderación**,
   con un aviso opcional. Mientras está puesto, quien no es ADMIN ve «Estamos haciendo mejoras»
   en vez de Desafíos y sus acciones que escriben se rechazan (`miPerfil` en

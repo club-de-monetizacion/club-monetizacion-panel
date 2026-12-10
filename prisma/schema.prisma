@@ -598,6 +598,9 @@ model PerfilCreador {
   ocultoPorEquipo   Boolean @default(false)
   /// Lo que el equipo quiera dejar anotado sobre esta persona. Solo lo ve el equipo.
   notaEquipo        String? @db.Text
+  /// El fundador del Club (Diego): sale en la plaza en su palco y guía el tutorial, pero
+  /// **no compite**: no entra en la clasificación ni en las zonas VIP.
+  fundador          Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -605,6 +608,7 @@ model PerfilCreador {
   cuentas  CuentaSocial[]
   logros   LogroCreador[]
   ingresos IngresoCreador[]
+  animos   AnimoCreador[]
 
   @@index([visible, ocultoPorEquipo])
 }
@@ -726,4 +730,20 @@ model AjusteApp {
   /// Quién lo cambió por última vez (nombre o correo)
   actualizadoPor String?
   updatedAt      DateTime @updatedAt
+}
+
+/// Un «ánimo» (la flamita) que alguien de la comunidad le echó a un creador desde su
+/// ficha. Uno por persona, por creador y por día: el contador es la suma de todos.
+model AnimoCreador {
+  id       String        @id @default(cuid())
+  paraId   String
+  para     PerfilCreador @relation(fields: [paraId], references: [id], onDelete: Cascade)
+  /// Quién lo echó (el `User` de su sesión del Club)
+  deUserId String
+  /// El día, `AAAA-MM-DD` en hora de México: uno por día
+  dia      String
+  createdAt DateTime     @default(now())
+
+  @@unique([paraId, deUserId, dia])
+  @@index([paraId])
 }

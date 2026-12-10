@@ -16,12 +16,15 @@ export default async function Clasificacion({
 
   const { t } = await searchParams;
   const orden: Orden = PESTANAS.some((p) => p.id === t) ? (t as Orden) : "puntos";
-  const todas = await filasDeLaTabla();
+  // El fundador enseña, no compite: sale aparte, arriba, y no en la tabla.
+  const conFundador = await filasDeLaTabla();
+  const todas = conFundador.filter((f) => !f.fundador);
+  const fundador = conFundador.find((f) => f.fundador) ?? null;
   // A mi perfil lo reconozco por su usuario; la tabla solo trae ids de perfil.
   const mio = await prisma.perfilCreador.findUnique({
     where: { userId: session.user.id },
     select: { id: true },
   });
 
-  return <ClasificacionVista todas={todas} orden={orden} mioId={mio?.id ?? null} />;
+  return <ClasificacionVista todas={todas} orden={orden} mioId={mio?.id ?? null} fundador={fundador} />;
 }

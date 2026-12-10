@@ -12,6 +12,7 @@ import { EscenarioNivel, etapaDe } from "@/components/desafios/escenario-nivel";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { Sparkline } from "@/components/desafios/sparkline";
 import { GaleriaVideos, VerPrueba } from "@/components/desafios/ver-prueba";
+import { BotonAnimo } from "@/components/desafios/boton-animo";
 
 /**
  * La ficha de un creador, tal como la ve quien mira. El `perfil` ya llega sin lo que su
@@ -95,6 +96,7 @@ export function CreadorVista({
               <ChipNivel numero={nivel.numero} nombre={nivel.nombre} />
               {perfil.esDemo && <ChipDemo />}
               {esMio && <span className="chip chip-oro">Eres tú</span>}
+              {perfil.fundador && <span className="chip chip-oro">👑 Fundador · Presidente de la plaza</span>}
             </div>
             {perfil.nicho && <p className="mt-0.5 text-sm text-[var(--oro-claro)]">{perfil.nicho}</p>}
             {perfil.bio && <p className="mt-2 max-w-xl text-sm text-[var(--ink-1)]">{perfil.bio}</p>}
@@ -111,7 +113,14 @@ export function CreadorVista({
             <Dato valor={String(perfil.cuentas.length)} etiqueta="Páginas" />
           </dl>
         </div>
-        <p className="relative mt-4 text-[11px] text-[var(--ink-3)]">En el Club desde {fechaCorta(perfil.creadoEn)}</p>
+        <div className="relative mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[11px] text-[var(--ink-3)]">
+            {perfil.fundador ? "Fundó el Club y enseña a toda la comunidad: no compite en la tabla." : `En el Club desde ${fechaCorta(perfil.creadoEn)}`}
+          </p>
+          {!perfil.esDemo && (
+            <BotonAnimo perfilId={perfil.id} nombre={perfil.nombre} animos={perfil.animos} animeHoy={perfil.animeHoy} propio={esMio} />
+          )}
+        </div>
       </section>
 
       {esEquipo && (

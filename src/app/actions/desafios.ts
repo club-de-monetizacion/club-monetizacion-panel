@@ -24,8 +24,9 @@ import {
   puntosTotales,
 } from "@/lib/desafios";
 import { leerCanalYoutube } from "@/lib/youtube";
-import { NIVEL_PLAYERA_CLUB, personajeSchema } from "@/lib/personaje";
+import { nivelRequerido, personajeSchema } from "@/lib/personaje";
 import { CLAVE_MANTENIMIENTO, estadoMantenimiento } from "@/lib/mantenimiento";
+import { diaDeAnimo } from "@/lib/desafios-data";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 
 /**
@@ -180,14 +181,15 @@ export async function guardarPersonaje(entrada: unknown): Promise<Resultado> {
   if (!perfil) return { error: "Primero crea tu perfil" };
   const datos = personajeSchema.safeParse(entrada);
   if (!datos.success) return { error: "Ese personaje no es válido" };
-  // La playera del Club se gana: hace falta haber llegado al nivel «Creador».
-  if (datos.data.ropa === "club") {
+  // Las prendas de los niveles se ganan: la playera del Club en «Creador», y así hacia arriba.
+  const pide = nivelRequerido(datos.data);
+  if (pide > 1) {
     const logros = await prisma.logroCreador.findMany({
       where: { perfilId: perfil.id, estado: "ACTIVO" },
       select: { tipo: true, umbral: true, estado: true, clave: true, red: true },
     });
-    if (nivelDe(puntosTotales(logros)).numero < NIVEL_PLAYERA_CLUB) {
-      return { error: `La playera del Club se desbloquea en el nivel ${NIVEL_PLAYERA_CLUB} («${nombreNivel(NIVEL_PLAYERA_CLUB)}»)` };
+    if (nivelDe(puntosTotales(logros)).numero < pide) {
+      return { error: `Esa prenda se desbloquea en el nivel ${pide} («${nombreNivel(pide)}»)` };
     }
   }
   await prisma.perfilCreador.update({ where: { id: perfil.id }, data: { personaje: datos.data } });
@@ -721,4 +723,32 @@ export async function cambiarMantenimiento(entrada: z.input<typeof mantenimiento
   });
   refrescar();
   return { success: true };
+}
+
+/* ── Ánimos ─────────────────────────────────────────────────────────────────── */
+
+/**
+ * Echarle ánimos (la flamita) a otro creador. Uno por persona, por creador y por día; a
+ * uno mismo, no. No hace falta tener perfil: basta con poder entrar a Desafíos.
+ */
+export async function echarAnimo(perfilId: string): Promise<Resultado & { animos?: number }> {
+  const session = await requireSesionDesafios();
+  if (session.user.role !== "ADMIN" && (await estadoMantenimiento()).activo) {
+    return { error: "Desafíos está en mantenimiento. Vuelve a intentarlo en un rato." };
+  }
+  const para = await prisma.perfilCreador.findUnique({
+    where: { id: String(perfilId) },
+    select: { id: true, userId: true, visible: true, ocultoPorEquipo: true },
+  });
+  if (!para || ((!para.visible || para.ocultoPorEquipo) && session.user.role !== "ADMIN")) return { error: "No encontrado" };
+  if (para.userId === session.user.id) return { error: "A ti mismo no: compártelo para que te los echen" };
+
+  await prisma.animoCreador.upsert({
+    where: { paraId_deUserId_dia: { paraId: para.id, deUserId: session.user.id, dia: diaDeAnimo() } },
+    create: { paraId: para.id, deUserId: session.user.id, dia: diaDeAnimo() },
+    update: {},
+  });
+  const animos = await prisma.animoCreador.count({ where: { paraId: para.id } });
+  revalidatePath(`/desafios/creador/${para.id}`);
+  return { success: true, animos };
 }

@@ -33,6 +33,8 @@ const MAX_BUSQUEDA = 40;
 
 export type Plaza = {
   zona: Zona;
+  /** El fundador (Diego), en su palco: está en todas las plazas y no compite */
+  fundador: FilaTabla | null;
   vip: FilaTabla[];
   gente: FilaTabla[];
   /** Cuántos hay en la zona en total (VIP incluidos) */
@@ -48,9 +50,11 @@ export type Plaza = {
 const seguidoresEn = (f: FilaTabla, red: RedSocial) => f.redes.find((r) => r.red === red)?.seguidores ?? -1;
 
 export function armarPlaza(
-  todas: FilaTabla[],
+  conFundador: FilaTabla[],
   { zona, semilla, busca, mioId }: { zona: Zona; semilla: string; busca?: string; mioId?: string | null },
 ): Plaza {
+  const fundador = conFundador.find((f) => f.fundador) ?? null;
+  const todas = conFundador.filter((f) => !f.fundador);
   const red = ZONAS.find((z) => z.id === zona)!.red;
   const enZona = red ? todas.filter((f) => f.redesPresentes.includes(red)) : todas;
 
@@ -76,7 +80,7 @@ export function armarPlaza(
       f.nombre.toLowerCase().includes(filtro) || (f.nicho ?? "").toLowerCase().includes(filtro);
     const gente = resto.filter(coincide).slice(0, MAX_BUSQUEDA);
     const coincidencias = gente.length + vip.filter(coincide).length;
-    return { zona, vip, gente, total: enZona.length, conteos, esMuestra: false, coincidencias };
+    return { zona, fundador, vip, gente, total: enZona.length, conteos, esMuestra: false, coincidencias };
   }
 
   // Barajar con semilla (Fisher-Yates) y quedarse con una cantidad que cambia cada vez.
@@ -92,7 +96,7 @@ export function armarPlaza(
   const yo = resto.find((f) => f.id === mioId);
   if (yo && !gente.includes(yo)) gente[gente.length - 1] = yo;
 
-  return { zona, vip, gente, total: enZona.length, conteos, esMuestra: cuantos < resto.length, coincidencias: 0 };
+  return { zona, fundador, vip, gente, total: enZona.length, conteos, esMuestra: cuantos < resto.length, coincidencias: 0 };
 }
 
 /** Una semilla nueva para «Ver a otros». */
@@ -208,11 +212,15 @@ export function armarEscenas(gente: FilaTabla[], zona: Zona): { grupos: Grupo[];
  * Por dónde pasea la gente que no está en ningún lugar: carriles delante, y si hay mucha,
  * a los lados de la fuente. Devuelve los pies de cada quien en coordenadas del mundo.
  */
+/** El palco del fundador (Diego): abajo a la izquierda, igual en todas las plazas. */
+export const PALCO_FUNDADOR = { x: 104, y: 768 };
+
 export function sitiosDePaseo(cuantos: number, semilla: string): { x: number; y: number }[] {
   // `evitar`: el tramo del centro donde no se para nadie (delante del lugar principal).
   const carriles: { y: number; desde: number; hasta: number; evitar?: [number, number] }[] = [
     { y: 752, desde: 430, hasta: 770 },
-    { y: 760, desde: 70, hasta: 1130, evitar: [400, 800] },
+    // Desde 210: la esquina de la izquierda es el palco del fundador
+    { y: 760, desde: 210, hasta: 1130, evitar: [400, 800] },
     // A los lados del centro (donde está la fuente o el lugar principal), no delante de él
     { y: 548, desde: 360, hasta: 840, evitar: [470, 730] },
   ];

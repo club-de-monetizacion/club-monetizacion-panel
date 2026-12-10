@@ -9,6 +9,7 @@ import { Insignia } from "@/components/desafios/insignia";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { cn } from "@/lib/utils";
 import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
+import { PersonajeSvg } from "@/components/desafios/personaje";
 
 
 export const PESTANAS: { id: Orden; texto: string; Icono: typeof Trophy; unidad: string }[] = [
@@ -30,11 +31,14 @@ export function ClasificacionVista({
   orden,
   mioId,
   base = "/desafios",
+  fundador = null,
 }: {
   todas: FilaTabla[];
   orden: Orden;
   mioId: string | null;
   base?: string;
+  /** El fundador (Diego): sale aparte, arriba, porque no compite */
+  fundador?: FilaTabla | null;
 }) {
   const pestana = PESTANAS.find((p) => p.id === orden)!;
   // Quien oculta sus seguidores sigue en «Puntos», pero no en las tablas que los usan.
@@ -52,6 +56,8 @@ export function ClasificacionVista({
         titulo={<>Los creadores <em>destacados</em> del Club</>}
         texto="Entra a cualquier perfil para ver sus páginas, su avance y sus insignias."
       />
+
+      {fundador && <TarjetaFundador f={fundador} base={base} />}
 
       <nav className="flex gap-1 rounded-xl border border-[var(--linea)] bg-white/[0.03] p-1 sm:w-fit">
         {PESTANAS.map(({ id, texto, Icono }) => (
@@ -175,5 +181,40 @@ export function ClasificacionVista({
         </>
       )}
     </div>
+  );
+}
+
+/** El apartado del fundador: Diego, el «presidente de la plaza». Fuera de la tabla. */
+function TarjetaFundador({ f, base }: { f: FilaTabla; base: string }) {
+  return (
+    <Link
+      href={`${base}/creador/${f.id}`}
+      className="tarjeta-fundador focus-ring group relative flex items-center gap-4 overflow-hidden rounded-3xl p-4 sm:p-5"
+    >
+      <div className="relative shrink-0">
+        <span className="plaza-corona" aria-hidden>
+          <Crown className="h-5 w-5" />
+        </span>
+        <PersonajeSvg personaje={f.personaje} tamano={88} animado="vivo" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-bold tracking-[0.14em] text-[var(--oro)] uppercase">Fundador · Presidente de la plaza</p>
+        <p className="truncate font-[family-name:var(--font-titulos)] text-xl font-bold">{f.nombre}</p>
+        <p className="mt-0.5 text-sm text-[var(--ink-2)]">
+          Creó el Club y la plaza. Enseña a toda la comunidad, así que no compite en la tabla.
+        </p>
+        {f.audiencia !== null && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-3)]">
+            <span className="font-semibold text-white tabular-nums">{abreviar(f.audiencia)}</span> seguidores en
+            {f.redes.map((r) => (
+              <span key={r.red} className="inline-flex items-center gap-1">
+                <RedIcon red={r.red} className="h-4 w-4" /> {abreviar(r.seguidores)}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <span className="hidden text-sm font-semibold text-[var(--oro-claro)] group-hover:underline sm:block">Ver su ficha →</span>
+    </Link>
   );
 }

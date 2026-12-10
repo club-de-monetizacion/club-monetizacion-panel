@@ -1,8 +1,8 @@
 /**
  * Comprobaciones del personaje y de las escenas de la plaza: `npx tsx pruebas/personaje.mts`.
  */
-import { PERMITIDO, ajustarASexo, normalizarPersonaje, personajeAlAzar, personajeSchema, PERSONAJE_DIEGO } from "../src/lib/personaje";
-import { PUESTOS, armarEscenas, bordeSuelo, profundidad, sitiosDePaseo, MUNDO } from "../src/lib/plaza";
+import { NIVEL_PIEZA, PERMITIDO, ajustarASexo, efectosDe, nivelRequerido, normalizarPersonaje, personajeAlAzar, personajeSchema, PERSONAJE_DIEGO } from "../src/lib/personaje";
+import { PALCO_FUNDADOR, PUESTOS, armarEscenas, armarPlaza, bordeSuelo, profundidad, sitiosDePaseo, MUNDO } from "../src/lib/plaza";
 import type { FilaTabla } from "../src/lib/desafios-data";
 
 let fallos = 0;
@@ -23,9 +23,25 @@ comprueba(personajeSchema.safeParse(PERSONAJE_DIEGO).success, "el de Diego es v�
 let alAzarBien = true;
 for (let i = 0; i < 300; i++) {
   const p = personajeAlAzar(`s${i}`);
-  if (!personajeSchema.safeParse(p).success || p.ropa === "club" || p.cabeza === "corona") alAzarBien = false;
+  if (!personajeSchema.safeParse(p).success || nivelRequerido(p) > 1 || p.cabeza === "corona") alAzarBien = false;
 }
-comprueba(alAzarBien, "300 al azar: todos válidos, sin playera del Club ni corona");
+comprueba(alAzarBien, "300 al azar: todos válidos, sin prendas de nivel ni corona");
+
+console.log("Prendas de los niveles");
+comprueba(nivelRequerido(PERSONAJE_DIEGO) === 4, "la playera del Club pide nivel 4");
+comprueba(nivelRequerido({ ...PERSONAJE_DIEGO, ropa: "camiseta", cabeza: "leyenda" }) === 10, "la corona Leyenda pide nivel 10");
+comprueba(nivelRequerido({ ...PERSONAJE_DIEGO, ropa: "titan", cara: "referente" }) === 9, "con dos prendas manda la más alta");
+const todasValidas = Object.keys(NIVEL_PIEZA).every((pieza) =>
+  (["hombre", "mujer"] as const).every((sexo) =>
+    (["ropa", "cabeza", "cara"] as const).some((k) => (PERMITIDO[sexo][k] as readonly string[]).includes(pieza)),
+  ),
+);
+comprueba(todasValidas, "hombres y mujeres pueden llevar todas las prendas de nivel");
+const ef = efectosDe({ ropa: "constante", cabeza: "estrella", cara: "ninguno" });
+comprueba(ef.estela === "constante" && ef.destello === "estrella" && ef.aura === null, "Constante da estela y Estrella destello");
+comprueba(efectosDe({ ropa: "titan", cabeza: "leyenda", cara: "ninguno" }).aura === "leyenda", "Leyenda manda sobre Titán en el aura");
+const nuevosPelos = personajeSchema.safeParse({ ...PERSONAJE_DIEGO, pelo: "afro", forma: "corazon", piel: 11, colorPelo: 13, ojos: "brillantes", boca: "lengua" });
+comprueba(nuevosPelos.success, "las caras, pieles y peinados nuevos son válidos");
 comprueba(JSON.stringify(personajeAlAzar("abc")) === JSON.stringify(personajeAlAzar("abc")), "misma semilla, mismo muñeco");
 
 console.log("Escenas de la plaza");
@@ -46,6 +62,15 @@ const fuera = Object.entries(PUESTOS).flatMap(([z, lista]) =>
 comprueba(fuera.length === 0, `todos los lugares caben en el suelo ${fuera.join(" ")}`);
 const paseo = sitiosDePaseo(14, "central");
 comprueba(paseo.length === 14 && paseo.every((p) => p.x > 0 && p.x < MUNDO.ancho && p.y > MUNDO.horizonte && p.y < MUNDO.alto), "14 paseantes, todos dentro de la plaza");
+
+console.log("El fundador");
+const fila = (id: string, extra: Partial<FilaTabla> = {}) => ({ id, nombre: id, fundador: false, puntos: 0, redes: [], redesPresentes: ["YOUTUBE"], ...extra }) as unknown as FilaTabla;
+const conDiego = [fila("diego", { fundador: true, puntos: 9999 }), ...Array.from({ length: 6 }, (_, i) => fila(`c${i}`, { puntos: i }))];
+const plaza = armarPlaza(conDiego, { zona: "central", semilla: "x" });
+comprueba(plaza.fundador?.id === "diego", "el fundador sale en su palco");
+comprueba(!plaza.vip.some((f) => f.fundador) && !plaza.gente.some((f) => f.fundador), "y no en el VIP ni paseando");
+comprueba(plaza.total === 6, "ni cuenta en el total");
+comprueba(paseo.every((p) => Math.hypot(p.x - PALCO_FUNDADOR.x, p.y - PALCO_FUNDADOR.y) > 80), "nadie pasea encima de su palco");
 
 console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien");
 process.exit(fallos ? 1 : 0);

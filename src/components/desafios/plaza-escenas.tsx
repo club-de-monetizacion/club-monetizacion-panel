@@ -9,16 +9,21 @@ import { sonar } from "@/lib/sonidos";
 import { cn } from "@/lib/utils";
 
 /* ══════════ AGARRAR Y LANZAR ══════════
-   Cualquiera de la plaza se puede agarrar y mover, o lanzar: vuela con gravedad, rebota
-   en las paredes de la escena y cae al suelo (a la altura desde la que se soltó). Con un
-   lanzamiento fuerte, aterriza mareado. Un toque sin arrastrar abre su ficha, como antes.
+   Cualquiera de la plaza se puede agarrar y mover, o lanzar. En el aire lo frena el aire
+   y gira con su propia inercia; rebota en las paredes y en el techo perdiendo fuerza; al
+   tocar el suelo se aplasta un instante, rebota y rueda hasta pararse. Si quedó tumbado,
+   se levanta; con un lanzamiento fuerte, se marea. Y después **vuelve caminando solo a su
+   sitio** (su banca, su set, su carril de paseo). Un toque sin arrastrar abre su ficha.
 
-   Todo va por `transform` en el propio elemento, sin pasar por React en cada cuadro: así
-   aguanta a mucha gente volando a la vez. */
+   El suelo es el de la plaza: lo que se suelta en el cielo o en una pared cae hasta el
+   suelo (`piso`). Todo va por `transform` en el propio elemento, sin pasar por React en
+   cada cuadro: así aguanta a mucha gente volando a la vez. */
 
-const GRAVEDAD = 0.8;
-const VEL_MAX = 38; // px por cuadro: más, y se pierde de vista
+const GRAVEDAD = 0.95;
+const AIRE = 0.992; // lo que frena el aire en cada cuadro
+const VEL_MAX = 42; // px por cuadro: más, y se pierde de vista
 const UMBRAL = 6; // px que hay que mover para que cuente como arrastre y no como toque
+const PASO_REGRESO = 1.5; // px por cuadro al volver caminando
 
 type Limites = { minX: number; maxX: number; minY: number; maxY: number };
 
@@ -29,35 +34,50 @@ export function Movible({
   className,
   style,
   z = 1,
+  escala = 1,
+  piso = -1e4,
 }: {
   children: ReactNode;
   alPulsar: () => void;
   etiqueta: string;
   className?: string;
   style?: CSSProperties;
-  /** Su profundidad en la escena (los de abajo tapan a los de arriba) */
+  /** Su profundidad en la escena (la `y` de sus pies en el mundo): los de abajo tapan a los de arriba */
   z?: number;
+  /** Píxeles por unidad del mundo: para que su profundidad cambie al moverse */
+  escala?: number;
+  /** Lo más arriba que puede quedar parado (px, negativo): donde acaba el suelo */
+  piso?: number;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const s = useRef({
-    dx: 0, dy: 0, vx: 0, vy: 0, giro: 0,
+    dx: 0, dy: 0, vx: 0, vy: 0, giro: 0, w: 0, aplasta: 1,
     id: -1, x0: 0, y0: 0, dx0: 0, dy0: 0,
-    movido: false, ignorarClic: false, raf: 0, suelo: 0, maxV: 0,
+    movido: false, ignorarClic: false, raf: 0, suelo: 0, maxV: 0, espera: 0,
     muestras: [] as { x: number; y: number; t: number }[],
     lim: { minX: -1e4, maxX: 1e4, minY: -1e4, maxY: 1e4 } as Limites,
   });
 
   useEffect(() => {
     const est = s.current;
-    return () => cancelAnimationFrame(est.raf);
+    return () => {
+      cancelAnimationFrame(est.raf);
+      window.clearTimeout(est.espera);
+    };
   }, []);
 
   const pintar = () => {
     const el = ref.current;
     if (!el) return;
-    const { dx, dy, giro } = s.current;
-    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${giro}deg)`;
+    const { dx, dy, giro, aplasta } = s.current;
+    // El aplastón se hace desde los pies: se ensancha y se encoge
+    const sq = aplasta !== 1 ? ` scale(${2 - aplasta}, ${aplasta})` : "";
+    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${giro}deg)${sq}`;
+    el.style.zIndex = el.classList.contains("plaza-agarrado") || el.classList.contains("plaza-vuela") ? "5000" : String(Math.round(z + dy / escala));
   };
+
+  const quitar = (...clases: string[]) => ref.current?.classList.remove(...clases);
+  const poner = (...clases: string[]) => ref.current?.classList.add(...clases);
 
   /** Hasta dónde puede ir sin salirse de la escena, medido desde donde está ahora. */
   const limites = (): Limites => {
@@ -75,20 +95,100 @@ export function Movible({
     };
   };
 
-  const volar = () => {
+  /** Vuelve caminando a su sitio (dx = dy = 0), mirando hacia donde va. */
+  const regresar = () => {
+    const st = s.current;
+    if (Math.hypot(st.dx, st.dy) < 2) {
+      st.dx = st.dy = 0;
+      pintar();
+      return;
+    }
+    poner("plaza-regresa");
+    ref.current?.classList.toggle("plaza-mira-izq", st.dx > 0);
+    const paso = () => {
+      const d = Math.hypot(st.dx, st.dy);
+      if (d <= PASO_REGRESO) {
+        st.dx = st.dy = 0;
+        pintar();
+        quitar("plaza-regresa", "plaza-mira-izq");
+        return;
+      }
+      st.dx -= (st.dx / d) * PASO_REGRESO;
+      st.dy -= (st.dy / d) * PASO_REGRESO;
+      pintar();
+      st.raf = requestAnimationFrame(paso);
+    };
+    st.raf = requestAnimationFrame(paso);
+  };
+
+  /** Ya en el suelo: se levanta si quedó tumbado, se marea si fue fuerte, y vuelve. */
+  const asentarse = () => {
     const st = s.current;
     const el = ref.current;
+    quitar("plaza-vuela");
+    st.vx = st.vy = st.w = 0;
+    st.aplasta = 1;
+    // El giro, a lo más corto: entre -180 y 180
+    st.giro = ((((st.giro + 180) % 360) + 360) % 360) - 180;
+    const tumbado = Math.abs(st.giro) > 45;
+    const mareado = st.maxV > 24;
+    pintar();
+    let espera = 250;
+    if (tumbado) {
+      // Se queda un momento tumbado y se levanta de un impulso
+      espera = 700;
+      st.espera = window.setTimeout(() => {
+        if (!el) return;
+        el.style.transition = "transform 0.35s cubic-bezier(.3,1.6,.5,1)";
+        st.giro = 0;
+        pintar();
+        sonar("levanta");
+        window.setTimeout(() => (el.style.transition = ""), 380);
+      }, 600);
+    } else {
+      st.giro = 0;
+      pintar();
+    }
+    if (mareado) {
+      st.espera = window.setTimeout(() => {
+        poner("plaza-mareo");
+        sonar("mareo");
+        st.espera = window.setTimeout(() => {
+          quitar("plaza-mareo");
+          regresar();
+        }, 1700);
+      }, espera);
+      return;
+    }
+    sonar("aterriza", Math.min(1, st.maxV / 25));
+    st.espera = window.setTimeout(regresar, espera + 450);
+  };
+
+  const volar = () => {
+    const st = s.current;
     let cuadros = 0;
-    const paso = () => {
+    let antes = performance.now();
+    let quietoEnSuelo = 0;
+    const paso = (ahora: number) => {
+      // Que vaya igual a 60 que a 120 cuadros por segundo
+      const f = Math.min(2.5, (ahora - antes) / 16.67);
+      antes = ahora;
       cuadros++;
-      st.vy += GRAVEDAD;
-      st.dx += st.vx;
-      st.dy += st.vy;
-      st.giro += st.vx * 1.6;
+      const enSuelo = st.dy >= st.suelo - 0.5;
+      st.vy += GRAVEDAD * f;
+      st.vx *= Math.pow(enSuelo ? 0.9 : AIRE, f);
+      st.vy *= Math.pow(AIRE, f);
+      st.w *= Math.pow(enSuelo ? 0.86 : 0.995, f);
+      st.dx += st.vx * f;
+      st.dy += st.vy * f;
+      st.giro += st.w * f;
+      // El aplastón vuelve a su forma poco a poco
+      st.aplasta += (1 - st.aplasta) * Math.min(1, 0.25 * f);
       const { minX, maxX, minY } = st.lim;
       if (st.dx < minX || st.dx > maxX) {
         st.dx = st.dx < minX ? minX : maxX;
-        st.vx = -st.vx * 0.6;
+        st.vx = -st.vx * 0.55;
+        st.w = -st.w * 0.7 + st.vy * 0.4;
         sonar("rebote", Math.min(1, Math.abs(st.vx) / 20));
       }
       if (st.dy < minY) {
@@ -98,37 +198,40 @@ export function Movible({
       }
       if (st.dy >= st.suelo) {
         st.dy = st.suelo;
-        if (st.vy > 3) {
+        if (st.vy > 3.2) {
+          const golpe = Math.min(1, st.vy / 26);
+          st.aplasta = 1 - 0.28 * golpe;
           st.vy = -st.vy * 0.42;
-          st.vx *= 0.75;
-          st.giro *= 0.4;
-          sonar("rebote", Math.min(1, st.vy / -14));
+          // Al chocar, el giro se mezcla con lo que avanza: rueda
+          st.w = st.w * 0.55 + st.vx * 1.2;
+          st.vx *= 0.78;
+          sonar("golpe", golpe);
         } else {
           st.vy = 0;
-          st.vx *= 0.8;
-          st.giro *= 0.6;
+          // Rodando en el suelo, el giro lo lleva hacia delante
+          st.vx = st.vx * 0.6 + st.w * 0.02;
         }
       }
       pintar();
-      const quieto = st.vy === 0 && st.dy === st.suelo && Math.abs(st.vx) < 0.3;
-      if (quieto || cuadros > 600) {
-        st.giro = 0;
-        st.vx = 0;
-        pintar();
-        el?.classList.remove("plaza-vuela");
-        if (el) el.style.zIndex = String(Math.round(z + st.dy));
-        if (st.maxV > 22) {
-          el?.classList.add("plaza-mareo");
-          sonar("mareo");
-          window.setTimeout(() => el?.classList.remove("plaza-mareo"), 2000);
-        } else {
-          sonar("aterriza", Math.min(1, st.maxV / 25));
-        }
+      const quieto = st.vy === 0 && st.dy === st.suelo && Math.abs(st.vx) < 0.25 && Math.abs(st.w) < 0.6;
+      quietoEnSuelo = quieto ? quietoEnSuelo + 1 : 0;
+      if (quietoEnSuelo > 3 || cuadros > 900) {
+        asentarse();
         return;
       }
       st.raf = requestAnimationFrame(paso);
     };
     st.raf = requestAnimationFrame(paso);
+  };
+
+  const soltarAgarre = () => {
+    const st = s.current;
+    cancelAnimationFrame(st.raf);
+    window.clearTimeout(st.espera);
+    const el = ref.current;
+    if (el) el.style.transition = "";
+    quitar("plaza-vuela", "plaza-regresa", "plaza-mira-izq", "plaza-mareo");
+    st.aplasta = 1;
   };
 
   return (
@@ -141,8 +244,7 @@ export function Movible({
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const st = s.current;
-        cancelAnimationFrame(st.raf);
-        ref.current?.classList.remove("plaza-vuela");
+        soltarAgarre();
         st.giro = 0;
         st.id = e.pointerId;
         st.x0 = e.clientX;
@@ -167,8 +269,7 @@ export function Movible({
         if (!st.movido) {
           if (Math.hypot(mx, my) < UMBRAL) return;
           st.movido = true;
-          ref.current?.classList.add("plaza-agarrado");
-          if (ref.current) ref.current.style.zIndex = "5000";
+          poner("plaza-agarrado");
           sonar("agarra");
         }
         st.dx = Math.max(st.lim.minX, Math.min(st.lim.maxX, st.dx0 + mx));
@@ -176,7 +277,8 @@ export function Movible({
         const ahora = performance.now();
         st.muestras.push({ x: e.clientX, y: e.clientY, t: ahora });
         while (st.muestras.length > 2 && ahora - st.muestras[0].t > 90) st.muestras.shift();
-        st.giro = Math.max(-22, Math.min(22, (e.movementX || 0) * 1.4));
+        // Se balancea según hacia dónde lo llevas, como colgando de la mano
+        st.giro += (Math.max(-28, Math.min(28, (e.movementX || 0) * 1.6)) - st.giro) * 0.35;
         pintar();
       }}
       onPointerUp={(e) => {
@@ -185,33 +287,36 @@ export function Movible({
         st.id = -1;
         if (!st.movido) return; // fue un toque: lo atiende `onClick`
         st.ignorarClic = true;
-        const el = ref.current;
-        el?.classList.remove("plaza-agarrado");
+        quitar("plaza-agarrado");
         const a = st.muestras[0];
         const b = st.muestras[st.muestras.length - 1];
         const dt = Math.max(16, b.t - a.t);
         // px por cuadro (a 60 por segundo), con tope para que no se pierda de vista
         st.vx = Math.max(-VEL_MAX, Math.min(VEL_MAX, ((b.x - a.x) / dt) * 16));
         st.vy = Math.max(-VEL_MAX, Math.min(VEL_MAX, ((b.y - a.y) / dt) * 16));
+        st.w = st.vx * 1.3 + (Math.random() - 0.5) * 6;
         const rapidez = Math.hypot(st.vx, st.vy);
         st.maxV = rapidez;
-        // Cae a la altura desde la que se soltó; si se lanzó hacia abajo, un poco más abajo.
-        st.suelo = Math.min(st.lim.maxY, st.vy > 0 ? st.dy + st.vy * 6 : st.dy);
-        if (rapidez < 4) {
-          // Solo se dejó en otro sitio
+        // Cae a la altura desde la que se soltó (si se lanzó hacia abajo, un poco más abajo),
+        // pero nunca fuera del suelo de la plaza.
+        st.suelo = Math.max(piso, Math.min(st.lim.maxY, st.vy > 0 ? st.dy + st.vy * 5 : st.dy));
+        if (rapidez < 4 && st.dy >= st.suelo - 2) {
+          // Solo se dejó en otro sitio: se acomoda y vuelve caminando
           st.giro = 0;
+          st.w = 0;
           pintar();
-          if (el) el.style.zIndex = String(Math.round(z + st.dy));
           sonar("aterriza", 0.15);
+          st.espera = window.setTimeout(regresar, 700);
           return;
         }
         sonar("lanza", Math.min(1, rapidez / 40));
-        el?.classList.add("plaza-vuela");
+        poner("plaza-vuela");
         volar();
       }}
       onPointerCancel={() => {
         s.current.id = -1;
-        ref.current?.classList.remove("plaza-agarrado");
+        quitar("plaza-agarrado");
+        regresar();
       }}
       onClick={() => {
         if (s.current.ignorarClic) {
@@ -332,6 +437,18 @@ function PuestoEnVivo() {
   );
 }
 
+/** Al pulsar el objeto de cada lugar: qué suena, qué sale encima y qué dice. */
+const TOQUE: Partial<Record<Grupo["tipo"], { sonido: Parameters<typeof sonar>[0]; efecto: string[]; nombre: string }>> = {
+  banca: { sonido: "risas", efecto: ["😂", "🎉", "😄"], nombre: "la banca" },
+  charla: { sonido: "brindis", efecto: ["🥂", "✨", "🥂"], nombre: "la mesa" },
+  foto: { sonido: "foto", efecto: ["📸", "✨", "⭐"], nombre: "el set de fotos" },
+  graba: { sonido: "claqueta", efecto: ["🎬", "¡Acción!", "🎥"], nombre: "el set de grabación" },
+  podcast: { sonido: "onair", efecto: ["🎙️", "🔴", "🎧"], nombre: "el podcast" },
+  baila: { sonido: "musica", efecto: ["🎵", "🪩", "🎶"], nombre: "la pista de baile" },
+  envivo: { sonido: "corazones", efecto: ["❤️", "👍", "❤️", "😮"], nombre: "el directo" },
+  selfie: { sonido: "foto", efecto: ["🤳", "💖", "✨"], nombre: "el arco de selfies" },
+};
+
 const DICHOS = [["¡Hola!", "¿Qué tal?"], ["Mi video pegó 🔥", "¡Felicidades!"], ["¿Colaboramos?", "¡Va!"], ["¡Ya monetizo! 💰", "¡Bien! 🙌"]];
 
 /**
@@ -360,6 +477,11 @@ export function GrupoVista({
 }) {
   const [salpica, setSalpica] = useState(0);
   const [flash, setFlash] = useState(0);
+  /** El objeto del lugar se pulsó: cuenta para reiniciar la animación; `activo` la deja ver un rato */
+  const [toque, setToque] = useState(0);
+  const [activo, setActivo] = useState(false);
+  const reloj = useRef(0);
+  useEffect(() => () => window.clearTimeout(reloj.current), []);
   const g = grupo.gente;
   const dicho = DICHOS[semilla % DICHOS.length];
   const en = (x: number, hijo: ReactNode, key: string, abajo = 0) => (
@@ -566,8 +688,42 @@ export function GrupoVista({
       break;
   }
 
+  const conf = TOQUE[grupo.tipo];
+  const tocar = () => {
+    if (!conf) return;
+    sonar(conf.sonido);
+    if (grupo.tipo === "foto" || grupo.tipo === "selfie") setFlash((n) => n + 1);
+    setToque((n) => n + 1);
+    setActivo(true);
+    window.clearTimeout(reloj.current);
+    reloj.current = window.setTimeout(() => setActivo(false), 1600);
+  };
+
   return (
-    <div className="relative h-full w-full">
+    <div className={cn("relative h-full w-full", activo && `grupo-toque grupo-toque-${grupo.tipo}`)}>
+      {conf && (
+        <button
+          type="button"
+          aria-label={`Tocar ${conf.nombre}`}
+          title={`Tocar ${conf.nombre}`}
+          onClick={tocar}
+          className="plaza-objeto focus-ring absolute rounded-2xl"
+          style={{ left: 12 * k, right: 12 * k, top: 20 * k, bottom: 0, zIndex: z }}
+        />
+      )}
+      {activo && conf && (
+        <div key={toque} className="pointer-events-none absolute inset-0" style={{ zIndex: z + 80 }} aria-hidden>
+          {conf.efecto.map((e, i) => (
+            <span
+              key={i}
+              className={cn("plaza-toque-efecto absolute font-black whitespace-nowrap", e.length > 3 ? "rounded-full bg-white px-2 py-0.5 text-[11px] text-[#1a1200] shadow" : "text-lg")}
+              style={{ left: `${22 + ((i * 29) % 60)}%`, top: `${14 + (i % 2) * 12}%`, animationDelay: `${i * 0.12}s` }}
+            >
+              {e}
+            </span>
+          ))}
+        </div>
+      )}
       {atras && (
         <svg viewBox={`0 0 ${ANCHO_GRUPO} ${ALTO_GRUPO}`} className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z }} aria-hidden>
           {atras}

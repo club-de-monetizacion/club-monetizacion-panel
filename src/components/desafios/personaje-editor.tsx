@@ -7,7 +7,9 @@ import { guardarPersonaje } from "@/app/actions/desafios";
 import {
   COLORES_PELO,
   COLORES_ROPA,
+  EFECTO_PIEZA,
   FORMAS,
+  NIVEL_PIEZA,
   MANOS,
   NIVEL_PLAYERA_CLUB,
   NOMBRES,
@@ -23,15 +25,82 @@ import { sonar } from "@/lib/sonidos";
 import { PersonajeSvg } from "./personaje";
 import { cn } from "@/lib/utils";
 
-type Pestana = "cara" | "pelo" | "ojos" | "ropa" | "extras";
+type Pestana = "cara" | "pelo" | "ojos" | "ropa" | "extras" | "niveles";
 
 const PESTANAS: { id: Pestana; texto: string }[] = [
+  { id: "niveles", texto: "✨ De tu nivel" },
   { id: "cara", texto: "Cara" },
   { id: "pelo", texto: "Pelo" },
   { id: "ojos", texto: "Ojos y boca" },
   { id: "ropa", texto: "Ropa" },
   { id: "extras", texto: "Extras" },
 ];
+
+/** Las piezas que se ganan, en el orden de los niveles del Club. */
+const GANADAS: { clave: "ropa" | "cabeza" | "cara"; valor: string }[] = (
+  [
+    ["cabeza", "brote"],
+    ["cabeza", "safari"],
+    ["ropa", "club"],
+    ["ropa", "constante"],
+    ["ropa", "influyente"],
+    ["cabeza", "estrella"],
+    ["cara", "referente"],
+    ["ropa", "titan"],
+    ["cabeza", "leyenda"],
+  ] as const
+).map(([clave, valor]) => ({ clave, valor }));
+
+/** Las prendas de los niveles: todas a la vista, con candado las que faltan. */
+function PiezasDeNivel({ actual, nivel, cambiar }: { actual: Personaje; nivel: number; cambiar: (c: Partial<Personaje>) => void }) {
+  return (
+    <div>
+      <p className="mb-3 text-sm text-[var(--ink-2)]">
+        Cada nivel del Club desbloquea una prenda con su efecto. Las caras, pieles y peinados están siempre abiertos.
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {GANADAS.map(({ clave, valor }) => {
+          const n = NIVEL_PIEZA[valor];
+          const abierta = nivel >= n;
+          const puesta = actual[clave] === valor;
+          return (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={puesta}
+              aria-disabled={!abierta}
+              onClick={() => {
+                if (!abierta) return sonar("no");
+                sonar(puesta ? "pop" : "desbloqueo");
+                cambiar({ [clave]: puesta ? (clave === "ropa" ? "camiseta" : "ninguno") : valor } as Partial<Personaje>);
+              }}
+              className={cn(
+                "pieza-nivel focus-ring relative flex flex-col items-center gap-1 rounded-2xl border p-2 text-center transition",
+                puesta ? "border-[var(--oro)] bg-[var(--oro)]/12" : "border-[var(--linea)] bg-white/[0.03] hover:border-white/25",
+                !abierta && "cursor-not-allowed",
+              )}
+            >
+              <span className={cn("relative", !abierta && "opacity-60 saturate-50")}>
+                <PersonajeSvg personaje={{ ...actual, [clave]: valor }} tamano={72} animado={abierta ? "vivo" : "quieto"} />
+              </span>
+              <span className="text-[12px] font-semibold text-white">{NOMBRES[valor]}</span>
+              <span className="text-[10.5px] text-[var(--oro-claro)]">
+                Nivel {n} · {nombreNivel(n)}
+              </span>
+              {EFECTO_PIEZA[valor] && <span className="chip text-[10px]">✨ {EFECTO_PIEZA[valor]}</span>}
+              {!abierta && (
+                <span className="absolute top-2 right-2 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-[var(--oro-claro)]">
+                  <Lock className="h-3.5 w-3.5" />
+                </span>
+              )}
+              {puesta && <span className="absolute top-2 left-2 text-[10px] font-bold text-[var(--oro)]">Puesta</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /** Una fila de opciones dibujadas con el propio muñeco, para elegir viendo cómo queda. */
 function Opciones<K extends keyof Personaje>({
@@ -146,7 +215,7 @@ function Colores({
 export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje; nombre: string; nivel: number }) {
   const router = useRouter();
   const [p, setP] = useState(inicial);
-  const [pestana, setPestana] = useState<Pestana>("cara");
+  const [pestana, setPestana] = useState<Pestana>("niveles");
   const [estado, setEstado] = useState<{ error?: string; ok?: boolean }>({});
   const [pendiente, empezar] = useTransition();
 
@@ -157,6 +226,11 @@ export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje
   };
   const permitido = PERMITIDO[p.sexo];
   const clubBloqueada = nivel < NIVEL_PLAYERA_CLUB;
+  /** Lo que aún no se puede llevar y desde qué nivel */
+  const candado = (v: string) => {
+    const n = NIVEL_PIEZA[v];
+    return n && nivel < n ? `nivel ${n} · ${nombreNivel(n)}` : null;
+  };
   const alAzar = () => {
     const nuevo = personajeAlAzar();
     // El azar respeta el sexo que ya eligió.
@@ -261,6 +335,7 @@ export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje
         </nav>
 
         <div className="space-y-6">
+          {pestana === "niveles" && <PiezasDeNivel actual={p} nivel={nivel} cambiar={cambiar} />}
           {pestana === "cara" && (
             <>
               <Colores titulo="Tono de piel" colores={PIELES} actual={p.piel} elegir={(piel) => cambiar({ piel })} />
@@ -289,7 +364,7 @@ export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje
                 actual={p}
                 cambiar={cambiar}
                 soloCara={false}
-                bloqueado={(v) => (v === "club" && clubBloqueada ? `nivel ${NIVEL_PLAYERA_CLUB} · ${nombreNivel(NIVEL_PLAYERA_CLUB)}` : null)}
+                bloqueado={candado}
               />
               {p.ropa === "club" ? (
                 <p className="rounded-xl border border-[var(--oro)]/30 bg-[var(--oro)]/10 p-3 text-xs text-[var(--oro-claro)]">
@@ -309,8 +384,8 @@ export function PersonajeEditor({ inicial, nombre, nivel }: { inicial: Personaje
           )}
           {pestana === "extras" && (
             <>
-              <Opciones titulo="En la cabeza" clave="cabeza" valores={permitido.cabeza} actual={p} cambiar={cambiar} />
-              <Opciones titulo="En la cara" clave="cara" valores={permitido.cara} actual={p} cambiar={cambiar} />
+              <Opciones titulo="En la cabeza" clave="cabeza" valores={permitido.cabeza} actual={p} cambiar={cambiar} bloqueado={candado} />
+              <Opciones titulo="En la cara" clave="cara" valores={permitido.cara} actual={p} cambiar={cambiar} bloqueado={candado} />
               <Opciones titulo="En la mano" clave="mano" valores={MANOS} actual={p} cambiar={cambiar} soloCara={false} />
             </>
           )}

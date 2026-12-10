@@ -95,6 +95,12 @@ export type PerfilVista = {
   puntos: number;
   nivel: Nivel;
   audiencia: number;
+  /** El fundador del Club (Diego): no compite */
+  fundador: boolean;
+  /** Ánimos (flamitas) que le ha echado la comunidad */
+  animos: number;
+  /** Si quien mira ya le echó ánimos hoy (se puede uno al día) */
+  animeHoy: boolean;
 };
 
 /** Quién está mirando un perfil: de eso depende lo que se le enseña. */
@@ -116,6 +122,7 @@ const perfilInclude = {
     include: { cuenta: { select: { nombre: true } } },
   },
   ingresos: { orderBy: { mes: "desc" as const } },
+  _count: { select: { animos: true } },
 };
 
 type PerfilConTodo = NonNullable<Awaited<ReturnType<typeof leerPerfil>>>;
@@ -215,8 +222,15 @@ function aVista(p: PerfilConTodo, conCapturas: boolean, espectador: Espectador):
     puntos,
     nivel: nivelDe(puntos),
     audiencia: ocultaSeguidores ? 0 : audiencia,
+    fundador: p.fundador,
+    animos: p._count.animos,
+    animeHoy: false,
   };
 }
+
+/** El día de hoy en México (`AAAA-MM-DD`): los ánimos son uno por persona y por día. */
+export const diaDeAnimo = (fecha = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(fecha);
 
 /** El perfil de una persona por su usuario (lo ve ella misma, así que sale completo). */
 export async function perfilDe(userId: string, conCapturas = true) {
@@ -235,7 +249,12 @@ export async function perfilVistoPor(
 ) {
   const p = await leerPerfil({ id });
   if (!p) return null;
-  return aVista(p, conCapturas, { esMio: p.userId !== null && p.userId === quien.userId, esEquipo: quien.esEquipo });
+  const vista = aVista(p, conCapturas, { esMio: p.userId !== null && p.userId === quien.userId, esEquipo: quien.esEquipo });
+  const hoy = await prisma.animoCreador.findUnique({
+    where: { paraId_deUserId_dia: { paraId: p.id, deUserId: quien.userId, dia: diaDeAnimo() } },
+    select: { id: true },
+  });
+  return { ...vista, animeHoy: !!hoy };
 }
 
 /* ── La tabla clasificatoria ───────────────────────────────────────────────── */
@@ -265,6 +284,10 @@ export type FilaTabla = {
   /** Sus tres insignias de más valor, para lucirlas en la fila */
   destacadas: { tipo: TipoLogro; red: RedSocial | null; umbral: number; formato: FormatoVideo | null }[];
   oculto: boolean;
+  /** El fundador del Club (Diego): sale en su palco de la plaza, pero no compite */
+  fundador: boolean;
+  /** Cuántos ánimos (flamitas) le ha echado la comunidad */
+  animos: number;
 };
 
 /**
@@ -286,6 +309,7 @@ export async function filasDeLaTabla(
       user: { select: { image: true } },
       cuentas: { select: { id: true, red: true, nombre: true, seguidores: true } },
       logros: { where: { estado: "ACTIVO" }, select: { clave: true, tipo: true, red: true, umbral: true, estado: true, formato: true } },
+      _count: { select: { animos: true } },
     },
   });
 
@@ -347,6 +371,8 @@ export async function filasDeLaTabla(
         .slice(0, 3)
         .map(({ tipo, red, umbral, formato }) => ({ tipo, red, umbral, formato })),
       oculto: !p.visible || p.ocultoPorEquipo,
+      fundador: p.fundador,
+      animos: p._count.animos,
     };
   });
 }
