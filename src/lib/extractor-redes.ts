@@ -353,6 +353,62 @@ async function paginaFacebook(url: string): Promise<Lectura<PaginaLeida>> {
   };
 }
 
+/* ── Diagnóstico (Moderación) ──────────────────────────────────────────────── */
+
+export type PasoDiagnostico = {
+  fuente: string;
+  estado: number | string;
+  redirigeA: string | null;
+  bytes: number;
+  /** Lo que buscamos en esa respuesta y si estaba */
+  marcas: Record<string, boolean>;
+  inicio: string;
+};
+
+/**
+ * Lo que contesta cada fuente de una red, sin interpretar: para ver desde el servidor (en
+ * producción) por qué una lectura falla. Solo lo usa el equipo.
+ */
+export async function diagnosticar(red: RedSocial, url: string): Promise<PasoDiagnostico[]> {
+  const fuentes: { fuente: string; marcas: Record<string, RegExp> }[] = [];
+  const usuario = red === "TIKTOK" ? usuarioTiktok(url) : red === "INSTAGRAM" ? usuarioInstagram(url) : null;
+  if (red === "INSTAGRAM" && usuario) {
+    fuentes.push(
+      { fuente: `https://www.instagram.com/${usuario}/embed/`, marcas: { followers_count: /followers_count/, login: /accounts\/login|loginForm/ } },
+      { fuente: `https://www.instagram.com/${usuario}/`, marcas: { "og:description": /og:description/, Followers: /Followers/, login: /accounts\/login/ } },
+    );
+  } else if (red === "TIKTOK" && usuario) {
+    fuentes.push({ fuente: `https://www.tiktok.com/embed/@${usuario}`, marcas: { FRONTITY: /__FRONTITY_CONNECT_STATE__/, followerCount: /followerCount/ } });
+  } else if (red === "YOUTUBE") {
+    fuentes.push({ fuente: url, marcas: { subscribers: /subscribers?"/ } });
+  } else {
+    fuentes.push({ fuente: url, marcas: { seguidores: /seguidores|followers/, "og:description": /og:description/ } });
+  }
+  const pasos: PasoDiagnostico[] = [];
+  for (const f of fuentes) {
+    try {
+      const res = await fetch(f.fuente, {
+        headers: { "User-Agent": NAVEGADOR, "Accept-Language": "en-US,en;q=0.9" },
+        cache: "no-store",
+        redirect: "follow",
+        signal: AbortSignal.timeout(ESPERA),
+      });
+      const texto = await res.text();
+      pasos.push({
+        fuente: f.fuente,
+        estado: res.status,
+        redirigeA: res.redirected ? res.url : null,
+        bytes: texto.length,
+        marcas: Object.fromEntries(Object.entries(f.marcas).map(([k, re]) => [k, re.test(texto)])),
+        inicio: texto.replace(/\s+/g, " ").slice(0, 160),
+      });
+    } catch (e) {
+      pasos.push({ fuente: f.fuente, estado: String(e), redirigeA: null, bytes: 0, marcas: {}, inicio: "" });
+    }
+  }
+  return pasos;
+}
+
 /* ── Lo que usa el resto de la app ─────────────────────────────────────────── */
 
 /** Nombre, foto y seguidores de una página a partir de su enlace (ya normalizado). */

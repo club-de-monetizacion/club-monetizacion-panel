@@ -11,6 +11,7 @@ import { ChipNivel } from "@/components/desafios/chip-nivel";
 import { RedIcon } from "@/components/desafios/red-icon";
 import { VerPrueba } from "@/components/desafios/ver-prueba";
 import { MantenimientoControl } from "@/components/desafios/mantenimiento-control";
+import { ProbarLectura } from "@/components/desafios/probar-lectura";
 import { estadoMantenimiento } from "@/lib/mantenimiento";
 import { CabeceraSeccion } from "@/components/desafios/cabecera-seccion";
 
@@ -43,6 +44,8 @@ export default async function Moderacion() {
       />
 
       <MantenimientoControl estado={mantenimiento} />
+
+      <ProbarLectura />
 
       <section>
         <h2 className="text-lg font-semibold">Reclamado en los últimos 14 días</h2>

@@ -23,7 +23,7 @@ import {
   normalizarUrlCuenta,
   puntosTotales,
 } from "@/lib/desafios";
-import { leerPagina, leerVideo, type VideoLeido } from "@/lib/extractor-redes";
+import { diagnosticar, leerPagina, leerVideo, type PasoDiagnostico, type VideoLeido } from "@/lib/extractor-redes";
 import { nivelRequerido, personajeSchema } from "@/lib/personaje";
 import { CLAVE_MANTENIMIENTO, estadoMantenimiento } from "@/lib/mantenimiento";
 import { diaDeAnimo } from "@/lib/desafios-data";
@@ -409,6 +409,20 @@ export async function actualizarDesdeLaRed(
 /** El nombre de antes, por si alguna pestaña abierta lo llama todavía. */
 export async function actualizarDesdeYoutube(cuentaId: string) {
   return actualizarDesdeLaRed(cuentaId);
+}
+
+/** Para el equipo: qué contesta cada red al servidor, para saber por qué falla una lectura. */
+export async function probarLectura(
+  urlBruta: string,
+): Promise<{ error: string } | { success: true; red: RedSocial; lectura: string; pasos: PasoDiagnostico[] }> {
+  await requireAdmin();
+  const texto = String(urlBruta).slice(0, 300);
+  const red = REDES.find((r) => normalizarUrlCuenta(texto, r));
+  const norm = red ? normalizarUrlCuenta(texto, red) : null;
+  if (!red || !norm) return { error: "No reconozco ese enlace" };
+  const [r, pasos] = await Promise.all([leerPagina(red, norm.url), diagnosticar(red, norm.url)]);
+  const lectura = r.ok ? `✓ ${r.datos.nombre ?? ""} · ${r.datos.seguidores} seguidores · foto: ${r.datos.foto ? "sí" : "no"}` : `✗ ${r.error}`;
+  return { success: true, red, lectura, pasos };
 }
 
 /**
