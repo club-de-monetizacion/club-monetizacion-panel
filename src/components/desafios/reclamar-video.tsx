@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Loader2, Undo2, X } from "lucide-react";
+import { BadgeCheck, ImagePlus, Loader2, Undo2, X } from "lucide-react";
 import type { FormatoVideo, RedSocial, TipoLogro } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reclamarLogro, reclamarVideo, retirarLogro } from "@/app/actions/desafios";
-import { FORMATO_INFO, RED_INFO, REDES, tituloLogro } from "@/lib/desafios";
+import { reclamarLogro, reclamarVideo, retirarLogro, verVideoPublico } from "@/app/actions/desafios";
+import { ESCALERA_VISTAS, FORMATO_INFO, RED_INFO, REDES, abreviar, entero, tituloLogro } from "@/lib/desafios";
 import { fileToScaledDataUrl } from "@/lib/image";
 import { cn } from "@/lib/utils";
 import { celebrar } from "./celebracion";
@@ -206,6 +206,7 @@ export function ReclamarVideoBoton({
   umbral,
   destacado = false,
   texto = "¡Lo logré!",
+  enlaceInicial = "",
 }: {
   cuentaId: string;
   paginaNombre: string;
@@ -215,10 +216,32 @@ export function ReclamarVideoBoton({
   destacado?: boolean;
   /** El texto del botón */
   texto?: string;
+  /** Un video que ya sabemos que alcanza (sugerido al leer la página) */
+  enlaceInicial?: string;
 }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
-  const [enlace, setEnlace] = useState("");
+  const [enlace, setEnlace] = useState(enlaceInicial);
+  // Las vistas leídas de la red al pegar el enlace.
+  const [lectura, setLectura] = useState<{ enlace: string; vistas?: number; error?: string } | null>(null);
+  const enlaceListo = abierto ? enlace.trim() : "";
+  const leyendoVistas = enlaceListo.length > 10 && lectura?.enlace !== enlaceListo;
+  useEffect(() => {
+    if (enlaceListo.length <= 10) return;
+    let vigente = true;
+    const t = setTimeout(async () => {
+      const r = await verVideoPublico(cuentaId, enlaceListo).catch(() => ({ error: "Sin conexión" }));
+      if (!vigente) return;
+      setLectura("error" in r ? { enlace: enlaceListo, error: r.error } : { enlace: enlaceListo, vistas: r.vistas });
+    }, 500);
+    return () => {
+      vigente = false;
+      clearTimeout(t);
+    };
+  }, [enlaceListo, cuentaId]);
+  const vistas = lectura?.enlace === enlaceListo ? lectura.vistas : undefined;
+  const noLlega = vistas !== undefined && vistas < umbral;
+  const alcanza = vistas !== undefined && !noLlega ? Math.max(...ESCALERA_VISTAS.filter((u) => u <= vistas)) : null;
   const [captura, setCaptura] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -250,7 +273,7 @@ export function ReclamarVideoBoton({
       const r = await reclamarVideo({ cuentaId, formato, umbral, enlace, captura, nota });
       if ("error" in r) return setError(r.error);
       setAbierto(false);
-      setEnlace(""); setCaptura(null); setNota("");
+      setEnlace(enlaceInicial); setCaptura(null); setNota(""); setLectura(null);
       router.refresh();
       celebrar(r.nuevos);
     });
@@ -265,9 +288,9 @@ export function ReclamarVideoBoton({
         <Dialog open onOpenChange={(o) => !o && setAbierto(false)}>
           <DialogContent>
             <div className="flex items-center gap-4">
-              <Insignia tipo="VISTAS" umbral={umbral} red={red} formato={formato} tamano={64} />
+              <Insignia tipo="VISTAS" umbral={alcanza ?? umbral} red={red} formato={formato} tamano={64} />
               <div>
-                <DialogTitle>{tituloLogro("VISTAS", umbral, red, formato)}</DialogTitle>
+                <DialogTitle>{tituloLogro("VISTAS", alcanza ?? umbral, red, formato)}</DialogTitle>
                 <DialogDescription>
                   En <strong className="text-[var(--ink-1)]">{paginaNombre}</strong> · {RED_INFO[red].nombre}
                 </DialogDescription>
@@ -293,6 +316,26 @@ export function ReclamarVideoBoton({
                   className="mt-1.5"
                   autoFocus
                 />
+                {leyendoVistas && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[var(--ink-3)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Leyendo las vistas en {RED_INFO[red].nombre}…
+                  </p>
+                )}
+                {vistas !== undefined && (
+                  <p className={cn("mt-1.5 inline-flex items-center gap-1.5 text-xs", noLlega ? "text-red-400" : "text-emerald-300")}>
+                    {!noLlega && <BadgeCheck className="h-3.5 w-3.5" />}
+                    {noLlega
+                      ? `Este video tiene ${entero(vistas)} vistas: todavía no llega a ${abreviar(umbral)}.`
+                      : alcanza && alcanza > umbral
+                        ? `¡${entero(vistas)} vistas! Te damos hasta la insignia de ${abreviar(alcanza)}.`
+                        : `${entero(vistas)} vistas, leídas de ${RED_INFO[red].nombre}.`}
+                  </p>
+                )}
+                {!leyendoVistas && lectura?.enlace === enlaceListo && lectura.error && (
+                  <p className="mt-1.5 text-xs text-[var(--ink-3)]">
+                    {lectura.error.replace(/ Anót[ae]lo a mano\.?$/, "")} Puedes reclamarla igual: sube una captura de las estadísticas.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -328,7 +371,7 @@ export function ReclamarVideoBoton({
               </p>
 
               {error && <p className="text-sm text-red-400">{error}</p>}
-              <Button className="w-full" onClick={enviar} disabled={pendiente || leyendo || !enlace.trim()}>
+              <Button className="w-full" onClick={enviar} disabled={pendiente || leyendo || leyendoVistas || noLlega || !enlace.trim()}>
                 {pendiente && <Loader2 className="h-4 w-4 animate-spin" />} Reclamar insignia
               </Button>
             </div>

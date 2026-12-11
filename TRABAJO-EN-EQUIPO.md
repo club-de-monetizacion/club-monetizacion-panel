@@ -266,9 +266,8 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
 - **Moderación:** el equipo puede quitar una insignia (queda quién y por qué; una revocada
   **no se vuelve a ganar sola**), devolverla, corregir una cifra, sacar a alguien de la tabla,
   dejarle una nota o borrar su perfil. Quitar un escalón alto quita también los que colgaban.
-- **Seguidores automáticos: solo YouTube**, con la API pública de Google y `YOUTUBE_API_KEY`
-  (opcional). Instagram, TikTok y Facebook no dejan leer eso sin ser una app aprobada por
-  ellas, así que se anota a mano. Lo leído de YouTube lleva sello y no se pisa a mano.
+- **Seguidores automáticos en las cuatro redes** desde v1.18 (`lib/extractor-redes.ts`, ver abajo).
+  Lo leído de la red lleva sello; anotarlo a mano lo quita.
 - **Videos por página (8 oct 2026):** cada página tiene su propia escalera de «un video con N
   vistas» (1K, 5K, 10K… 100M). Se reclama con el **enlace del video (obligatorio, y debe ser de
   la red de esa página)** y una captura opcional. **En YouTube hay dos escaleras por página:**
@@ -338,6 +337,35 @@ propia cabecera (no la barra del equipo) y su enlace en el menú, con icono de m
   - **Tutorial:** simulación con mano «aquí le picas» sobre el perfil de Diego.
   - **Plaza:** lanzar con física (aplastón, rebotes, rueda, se levanta) y **regresa caminando** a su sitio; no cae fuera del suelo. Cada lugar y el decorado se pulsan con sonido y animación.
   - **Personaje:** más caras, pieles, pelos, ojos y bocas (siempre abiertos) y una prenda por nivel con efecto (`NIVEL_PIEZA`, `efectosDe`), validada en el servidor (`nivelRequerido`).
+- **v1.18 (11 dic 2026, sin publicar): las páginas se leen solas de la red, voz de Diego, Skool y salas.** `lib/extractor-redes.ts`
+  es nuestro lector: con el enlace saca nombre, foto (guardada como WebP de 160 px, porque las
+  direcciones de las redes caducan) y seguidores, y con el enlace de un video sus vistas. Solo lee
+  lo público, por las páginas de «insertar» que las redes dejan abiertas: TikTok `embed/@usuario`
+  (seguidores y videos recientes con vistas), Instagram `/<usuario>/embed/` y `/p/<código>/embed/`
+  (seguidores y vistas de reels), Facebook las etiquetas públicas de la página (seguidores exactos;
+  las vistas de video no salen sin sesión) y YouTube la API si hay `YOUTUBE_API_KEY` o la página
+  del canal y la del video. No inicia sesión ni se hace pasar por ninguna app: si una red no
+  contesta, se anota a mano como antes. Probado contra las 40 páginas reales: lee 36.
+  - Al agregar una página se lee al pegar el enlace; al abrir «Mis páginas» se releen solas las
+    que llevan más de 6 h sin leer (`actualizarDesdeLaRed`). Anotar a mano quita el sello.
+  - Al reclamar un video se leen sus vistas: si no llega, no se concede; si pasó de largo, se da
+    el escalón más alto que alcanzó. En TikTok se sugiere el video que ya alcanza el siguiente reto.
+  - Sin cambios de esquema (usa `CuentaSocial.leidoDeLaRed`, que ya existía).
+  - ⚠️ Desde los servidores de Vercel alguna red podría bloquear la lectura: entonces sale el
+    campo para anotarlo a mano. Comprobarlo en producción al publicar.
+  - **Agregar página** ya solo pide el enlace (con botón «Pegar» y cómo copiarlo en cada red):
+    la red sale del enlace y el nombre, la foto y los seguidores, de la lectura.
+  - **Voz de Diego en el tutorial:** `scripts/voz-tutorial.mts` (ElevenLabs, con
+    `ELEVENLABS_API_KEY` y `DIEGO_VOICE_ID` por variable de entorno) genera un MP3 por paso en
+    `public/desafios/voz/` y lo apunta en `lib/tutorial-voz.json`. Solo suena si el texto es igual
+    al escrito: si cambias un texto del tutorial, vuelve a correr el script.
+  - **Compartir en Skool:** la celebración de cada insignia invita a publicarla en el canal de
+    logros de Skool (`SKOOL_LOGROS` en `celebracion.tsx`), con más fuerza si es de dinero.
+  - **Personaje:** lo que se lleva en la mano va delante del cuerpo y del pelo. Peinados, ropa,
+    gorros, lentes y objetos nuevos (siempre abiertos).
+  - **Salas de clase** (`/desafios/salas`, `lib/salas.ts`, `components/desafios/sala.tsx`): cada quien
+    entra a la sala de su rango (5 salas, de «El salón» a «La conferencia») y ve a los de su nivel
+    sentados, con Diego dando la clase. Las salas de arriba se ven cerradas; el equipo entra a todas.
 - **Modo mantenimiento (9 dic 2026):** un administrador lo pone o lo quita en **Moderación**,
   con un aviso opcional. Mientras está puesto, quien no es ADMIN ve «Estamos haciendo mejoras»
   en vez de Desafíos y sus acciones que escriben se rechazan (`miPerfil` en

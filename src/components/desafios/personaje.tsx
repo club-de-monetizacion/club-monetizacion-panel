@@ -71,6 +71,30 @@ const TRENZA: [number, number][] = [[0, 66], [-1, 76], [0, 86], [-1, 96], [0, 10
 /** El pelo que queda detrás de la cabeza (melenas, coleta, moño, trenzas). */
 function PeloAtras({ pelo, color }: { pelo: Personaje["pelo"]; color: string }) {
   switch (pelo) {
+    case "media":
+      return (
+        <ConBorde
+          fill={color}
+          formas={(p) => <path d="M25 52 Q23 16 60 15 Q97 16 95 52 L96 80 Q92 90 84 86 L82 64 L38 64 L36 86 Q28 90 24 80Z" {...p} />}
+        />
+      );
+    case "colitas":
+      return (
+        <g>
+          <ConBorde fill={color} formas={(p) => <path d="M26 54 Q24 15 60 14 Q96 15 94 54Z" {...p} />} />
+          <ConBorde fill={color} formas={(p) => <path d="M24 44 Q6 46 8 66 Q10 84 18 92 Q20 74 28 58Z" {...p} />} />
+          <ConBorde fill={color} formas={(p) => <path d="M96 44 Q114 46 112 66 Q110 84 102 92 Q100 74 92 58Z" {...p} />} />
+          <circle cx="25" cy="47" r="3.6" fill={ORO} stroke={BORDE} strokeWidth="1.6" />
+          <circle cx="95" cy="47" r="3.6" fill={ORO} stroke={BORDE} strokeWidth="1.6" />
+        </g>
+      );
+    case "trenzalado":
+      return (
+        <ConBorde
+          fill={color}
+          formas={(p) => <path d="M26 54 Q24 15 60 14 Q96 15 94 54 L94 70 L28 70Z" {...p} />}
+        />
+      );
     case "largo":
       return (
         <ConBorde
@@ -184,6 +208,60 @@ const RIZOS: [number, number][] = [
 function PeloDelante({ pelo, color, colorRopa }: { pelo: Personaje["pelo"]; color: string; colorRopa: string }) {
   const brillo = <path d="M40 27 Q50 21 62 21" stroke={LUZ} strokeWidth="3" fill="none" strokeLinecap="round" />;
   switch (pelo) {
+    case "tupe":
+      // Tupé alto peinado hacia arriba y atrás, lados cortos.
+      return (
+        <g>
+          <path d="M28.6 56 Q27 36 36 28 L40 36 Q33 42 33 56Z M91.4 56 Q93 36 84 28 L80 36 Q87 42 87 56Z" fill={tono(color, 0.25)} opacity="0.55" />
+          <ConBorde
+            fill={color}
+            formas={(p) => <path d="M33 40 Q30 22 44 15 Q52 2 72 5 Q90 9 88 26 Q87 34 86 38 Q80 30 70 30 Q58 33 46 32 Q38 34 33 40Z" {...p} />}
+          />
+          <path d="M46 16 Q58 7 76 10 M44 24 Q58 15 80 18" stroke={tono(color, 0.22)} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M52 12 Q62 7 74 9" stroke={LUZ} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case "despeinado":
+      return (
+        <g>
+          <ConBorde
+            fill={color}
+            formas={(p) => (
+              <path d="M27 52 Q24 28 33 21 L30 10 L43 16 L45 5 L55 13 L61 2 L67 13 L78 5 L78 17 L91 13 L86 26 Q96 34 93 52 Q88 37 77 33 Q65 41 50 34 Q36 37 27 52Z" {...p} />
+            )}
+          />
+          {brillo}
+        </g>
+      );
+    case "media":
+      return (
+        <g>
+          <ConBorde fill={color} formas={(p) => <path d="M27 56 Q24 17 60 16 Q96 17 93 56 Q87 35 63 30 L60 22 L57 30 Q33 35 27 56Z" {...p} />} />
+          {brillo}
+        </g>
+      );
+    case "colitas":
+      return (
+        <g>
+          <ConBorde fill={color} formas={(p) => <path d="M27 52 Q24 17 60 16 Q96 17 93 52 Q86 34 62 30 L60 23 L58 30 Q34 34 27 52Z" {...p} />} />
+          {brillo}
+        </g>
+      );
+    case "trenzalado": {
+      // Raya de lado y una trenza que cae por delante del hombro derecho.
+      const eslabones: [number, number][] = [[90, 62], [91, 72], [90, 82], [91, 92], [90, 101], [91, 110]];
+      return (
+        <g>
+          <ConBorde fill={color} formas={(p) => <path d="M27 52 Q23 16 60 15 Q97 16 94 56 Q92 38 84 33 Q68 28 44 40 Q34 44 27 52Z" {...p} />} />
+          {eslabones.map(([x, y], i) => (
+            <ConBorde key={i} fill={i % 2 ? tono(color, -0.1) : color} grosor={2} formas={(p) => <ellipse cx={x} cy={y} rx="6.4" ry="6" {...p} />} />
+          ))}
+          <path d="M88 117 L92 125 L95 118" stroke={color} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <rect x="86.4" y="113" width="8" height="3.4" rx="1.4" fill={colorRopa} stroke={BORDE} strokeWidth="1.2" />
+          {brillo}
+        </g>
+      );
+    }
     case "corto":
       return (
         <g>
@@ -608,6 +686,65 @@ function Ropa({ tipo, color }: { tipo: Personaje["ropa"]; color: string }) {
           <image href={LOGO_CLUB} x="64" y="95" width="14" height="14" />
         </g>
       )}
+      {tipo === "rayas" && (
+        <g>
+          <path d="M51 88 Q60 97 69 88" stroke={tono(color, -0.35)} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          {[102, 112, 122, 132].map((y) => (
+            <path key={y} d={`M36.4 ${y} L84 ${y}`} stroke="#f4f5fa" strokeWidth="4" opacity="0.92" />
+          ))}
+        </g>
+      )}
+      {tipo === "deportiva" && (
+        <g>
+          <path d="M50 88 L60 100 L70 88" stroke="#fff" strokeWidth="3" fill="none" strokeLinejoin="round" />
+          <path d="M37 96 L37 136 M83 96 L83 136" stroke="#fff" strokeWidth="2.6" />
+          <text x="60" y="126" textAnchor="middle" fontSize="17" fontWeight="900" fill="#fff" stroke={BORDE} strokeWidth="0.8" fontFamily="Arial, sans-serif">10</text>
+        </g>
+      )}
+      {tipo === "mezclilla" && (
+        <g>
+          <path d="M53 88 L67 88 L66 138 L54 138Z" fill="#f4f5fa" />
+          <path d="M50 88 L56 104 L53 106 L46 94Z M70 88 L64 104 L67 106 L74 94Z" fill="#5d86c4" stroke={BORDE} strokeWidth="1.3" strokeLinejoin="round" />
+          <rect x="40" y="108" width="11" height="9" rx="1.6" fill="none" stroke="#e8b04a" strokeWidth="1.2" strokeDasharray="2 1.5" />
+          <rect x="69" y="108" width="11" height="9" rx="1.6" fill="none" stroke="#e8b04a" strokeWidth="1.2" strokeDasharray="2 1.5" />
+          {[112, 122, 132].map((y) => (
+            <circle key={y} cx="52.6" cy={y} r="1.5" fill="#c9a040" />
+          ))}
+          <path d="M36 133 L84 133" stroke="#e8b04a" strokeWidth="1.1" strokeDasharray="2 1.5" />
+        </g>
+      )}
+      {tipo === "hawaiana" && (
+        <g>
+          <path d="M50 88 L60 98 L52 104Z M70 88 L60 98 L68 104Z" fill={tono(color, 0.35)} stroke={BORDE} strokeWidth="1.3" strokeLinejoin="round" />
+          {[[44, 110], [74, 104], [66, 126], [42, 130], [78, 132], [56, 116]].map(([x, y], i) => (
+            <g key={i} transform={`translate(${x} ${y})`}>
+              {[0, 72, 144, 216, 288].map((a) => (
+                <ellipse key={a} cx="0" cy="-3" rx="2" ry="3" fill={i % 2 ? "#fff6a8" : "#ff7aa8"} transform={`rotate(${a})`} />
+              ))}
+              <circle r="1.4" fill="#ffb347" />
+            </g>
+          ))}
+          <path d="M60 99 L60 138" stroke={tono(color, -0.3)} strokeWidth="1.2" />
+        </g>
+      )}
+      {tipo === "overol" && (
+        <g>
+          <path d="M51 88 Q60 96 69 88" stroke={tono(color, -0.35)} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path d="M45 104 L75 104 L77 132 Q77 139 70 139 L50 139 Q43 139 43 132Z" fill="#3f6aa8" stroke={BORDE} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M44 90 L47 105 M76 90 L73 105" stroke="#3f6aa8" strokeWidth="4.4" strokeLinecap="round" />
+          <circle cx="48" cy="106" r="2" fill={ORO} stroke={BORDE} strokeWidth="0.9" />
+          <circle cx="72" cy="106" r="2" fill={ORO} stroke={BORDE} strokeWidth="0.9" />
+          <rect x="53" y="112" width="14" height="10" rx="2" fill="none" stroke="#9cc0f0" strokeWidth="1.1" strokeDasharray="2 1.4" />
+        </g>
+      )}
+      {tipo === "sueter" && (
+        <g>
+          <ConBorde fill={tono(color, -0.12)} grosor={2} formas={(p) => <rect x="48" y="80" width="24" height="12" rx="4" {...p} />} />
+          <path d="M53 82 L53 91 M58 82 L58 91 M62 82 L62 91 M67 82 L67 91" stroke={tono(color, -0.3)} strokeWidth="1" />
+          <path d="M36 132 L84 132 M38 104 Q48 110 60 104 Q72 110 82 104" stroke={tono(color, -0.25)} strokeWidth="1.8" fill="none" />
+          <path d="M44 114 L48 118 L44 122 M76 114 L72 118 L76 122" stroke={tono(color, 0.3)} strokeWidth="1.6" fill="none" />
+        </g>
+      )}
     </g>
   );
 }
@@ -617,6 +754,39 @@ function Ropa({ tipo, color }: { tipo: Personaje["ropa"]; color: string }) {
 /** Lo que va en la cara (lentes, pecas, aretes). Se pinta antes del pelo de delante. */
 function ExtraCara({ tipo, oreja }: { tipo: Personaje["cara"]; oreja: number }) {
   switch (tipo) {
+    case "gamer":
+      // Lentes de pixeles
+      return (
+        <g fill={TINTA}>
+          <path d="M37 47 H57 V52 H55 V56 H51 V60 H45 V56 H41 V52 H37Z" />
+          <path d="M63 47 H83 V52 H81 V56 H77 V60 H71 V56 H67 V52 H63Z" />
+          <rect x="57" y="48" width="6" height="3" />
+          <path d="M37 49 L29 48 M83 49 L91 48" stroke={TINTA} strokeWidth="2.6" />
+          <rect x="41" y="49" width="3" height="3" fill="#fff" opacity="0.85" />
+          <rect x="67" y="49" width="3" height="3" fill="#fff" opacity="0.85" />
+        </g>
+      );
+    case "vr":
+      return (
+        <g>
+          <path d={`M33 52 L${oreja} 56 M87 52 L${120 - oreja} 56`} stroke={TINTA} strokeWidth="3.4" strokeLinecap="round" />
+          <ConBorde fill="#e6e9f2" formas={(p) => <rect x="33" y="43" width="54" height="20" rx="8" {...p} />} />
+          <rect x="37" y="47" width="46" height="12" rx="5" fill="#1b1e30" />
+          <path d="M40 50 Q50 47 60 50" stroke="#4f8bff" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.9" />
+          <circle cx="78" cy="53" r="1.6" fill="#7cf3ff" className="pj-rec" />
+        </g>
+      );
+    case "curita":
+      return (
+        <g transform="rotate(-24 78 68)">
+          <rect x="70" y="65" width="16" height="6.4" rx="3.2" fill="#f2c9a0" stroke={BORDE} strokeWidth="1.4" />
+          <rect x="75.4" y="65.6" width="5.2" height="5.2" fill="#e8b083" />
+          <circle cx="72.6" cy="68.2" r="0.6" fill={BORDE} />
+          <circle cx="83.4" cy="68.2" r="0.6" fill={BORDE} />
+        </g>
+      );
+    case "lunar":
+      return <circle cx="71.4" cy="71.6" r="1.7" fill="#3a2418" />;
     case "lentes":
       return (
         <g stroke={BORDE} strokeWidth="2.6" fill="rgba(180,220,255,0.16)">
@@ -673,6 +843,55 @@ function ExtraCara({ tipo, oreja }: { tipo: Personaje["cara"]; oreja: number }) 
 /** Lo que va en la cabeza. Se pinta lo último, encima del pelo. */
 function ExtraCabeza({ tipo, colorRopa }: { tipo: Personaje["cabeza"]; colorRopa: string }) {
   switch (tipo) {
+    case "bandana":
+      return (
+        <g>
+          <ConBorde fill={colorRopa} formas={(p) => <path d="M28 41 Q60 29 92 41 L92 48 Q60 36 28 48Z" {...p} />} />
+          {[38, 50, 62, 74, 85].map((x, i) => (
+            <circle key={x} cx={x} cy={i % 2 ? 40 : 42} r="1.2" fill="#fff" opacity="0.9" />
+          ))}
+          <ConBorde fill={colorRopa} grosor={2} formas={(p) => <path d="M92 42 L104 36 L102 46 L108 54 L94 48Z" {...p} />} />
+        </g>
+      );
+    case "boina":
+      return (
+        <g>
+          <ConBorde fill={colorRopa} formas={(p) => <path d="M26 34 Q24 12 58 10 Q96 10 96 30 Q90 38 60 38 Q34 40 26 34Z" {...p} />} />
+          <path d="M34 20 Q48 12 64 12" stroke={LUZ} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d="M58 10 L60 4" stroke={BORDE} strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M30 34 Q60 42 92 32" stroke={tono(colorRopa, -0.35)} strokeWidth="2" fill="none" />
+        </g>
+      );
+    case "visera":
+      return (
+        <g>
+          <ConBorde fill={colorRopa} formas={(p) => <path d="M28 40 Q60 31 92 40 L92 46 Q60 37 28 46Z" {...p} />} />
+          <ConBorde fill={tono(colorRopa, -0.15)} grosor={2} formas={(p) => <path d="M50 42 Q84 34 104 46 Q88 51 52 46Z" {...p} />} />
+          <path d="M58 41 Q78 37 96 43" stroke={LUZ} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case "flor":
+      return (
+        <g transform="translate(86 30)">
+          {[0, 60, 120, 180, 240, 300].map((a) => (
+            <ConBorde key={a} fill="#ff8fc7" grosor={1.6} formas={(p) => <ellipse cx="0" cy="-5.4" rx="3.6" ry="5" transform={`rotate(${a})`} {...p} />} />
+          ))}
+          <circle r="3.4" fill="#ffd166" stroke={BORDE} strokeWidth="1.4" />
+          <path d="M-4 6 Q-10 10 -12 16" stroke="#2fa36b" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case "gorrareves":
+      return (
+        <g>
+          <ConBorde fill={colorRopa} grosor={2} formas={(p) => <path d="M60 41 Q34 36 16 44 Q28 49 60 45Z" {...p} />} />
+          <ConBorde fill={colorRopa} formas={(p) => <path d="M27 45 Q28 12 60 12 Q92 12 93 45Z" {...p} />} />
+          <path d="M70 15 Q88 20 92 42 L86 42 Q84 24 70 15Z" fill={SOMBRA} />
+          <path d="M27 45 L93 45" stroke={tono(colorRopa, -0.4)} strokeWidth="3" />
+          <path d="M50 45 Q50 36 60 36 Q70 36 70 45Z" fill={tono(colorRopa, -0.5)} />
+          <path d="M51 40 L69 40" stroke="#f4f5fa" strokeWidth="1.6" strokeDasharray="2 1.6" />
+          <path d="M40 22 Q50 16 60 16" stroke={LUZ} strokeWidth="3" fill="none" strokeLinecap="round" />
+        </g>
+      );
     case "gorra":
       return (
         <g>
@@ -807,6 +1026,68 @@ function ExtraCabeza({ tipo, colorRopa }: { tipo: Personaje["cabeza"]; colorRopa
 /** Lo que lleva en la mano izquierda. Se pinta antes de la mano: ella lo agarra. */
 function ExtraMano({ tipo }: { tipo: Personaje["mano"] }) {
   switch (tipo) {
+    case "laptop":
+      return (
+        <g>
+          <path d="M4 102 L32 98 L34 120 L6 124Z" fill="#2b2f45" stroke={BORDE} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M7.4 104.6 L30 101.4 L31.4 117.6 L9 120.6Z" fill="#4f8bff" />
+          <path d="M11 108 L24 106 M11.6 112 L20 110.8" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" opacity="0.8" />
+          <image href={LOGO_CLUB} x="22" y="109" width="7" height="7" opacity="0.6" />
+          <path d="M2 125 L36 120 L39 124 L6 130Z" fill="#9aa3bd" stroke={BORDE} strokeWidth="1.8" strokeLinejoin="round" />
+        </g>
+      );
+    case "trofeo":
+      return (
+        <g>
+          <path d="M14 98 Q10 98 10 103 Q10 109 17 110 M38 98 Q42 98 42 103 Q42 109 35 110" stroke={BORDE} strokeWidth="2.2" fill="none" />
+          <path d="M14 96 L38 96 Q38 112 26 114 Q14 112 14 96Z" fill={ORO} stroke={BORDE} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M18 99 Q18 107 23 110" stroke="#fff6c4" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <rect x="23.4" y="113" width="5.2" height="8" fill="#c9a040" stroke={BORDE} strokeWidth="1.4" />
+          <rect x="17" y="120" width="18" height="6" rx="1.6" fill="#5b3b28" stroke={BORDE} strokeWidth="1.6" />
+          <path d="M26 100 L27.4 103 L30.6 103.4 L28.2 105.6 L28.8 108.8 L26 107.2 L23.2 108.8 L23.8 105.6 L21.4 103.4 L24.6 103Z" fill="#fff6c4" />
+        </g>
+      );
+    case "aroluz":
+      return (
+        <g>
+          <path d="M26 104 L28 124" stroke="#22253a" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="24" cy="92" r="11" fill="rgba(255,246,216,0.18)" stroke={BORDE} strokeWidth="6.4" />
+          <circle cx="24" cy="92" r="11" fill="none" stroke="#fff6d8" strokeWidth="4" className="pj-aro" />
+          <rect x="20" y="86" width="8" height="13" rx="1.6" fill="#1b1e30" stroke={BORDE} strokeWidth="1.2" />
+        </g>
+      );
+    case "billetes":
+      return (
+        <g>
+          {[-22, -6, 10].map((a, i) => (
+            <g key={a} transform={`rotate(${a} 28 124)`}>
+              <rect x="20" y="98" width="16" height="26" rx="1.6" fill={i === 2 ? "#6fcf7f" : "#4caf63"} stroke={BORDE} strokeWidth="1.6" />
+              <circle cx="28" cy="111" r="4" fill="none" stroke="#2c7a3d" strokeWidth="1.3" />
+              <text x="28" y="113.4" textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#2c7a3d" fontFamily="Arial, sans-serif">$</text>
+            </g>
+          ))}
+        </g>
+      );
+    case "control":
+      return (
+        <g>
+          <path d="M8 116 Q8 110 15 110 L39 110 Q46 110 46 116 L47 126 Q47 132 41 130 L36 125 L18 125 L13 130 Q7 132 7 126Z" fill="#2b2f45" stroke={BORDE} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M15 115 L15 121 M12 118 L18 118" stroke="#e6e9f2" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="37" cy="115.4" r="1.8" fill="#ff5d6c" />
+          <circle cx="41" cy="118.6" r="1.8" fill="#4f8bff" />
+          <circle cx="33" cy="118.6" r="1.8" fill="#ffd166" />
+          <circle cx="37" cy="121.8" r="1.8" fill="#2fa36b" />
+        </g>
+      );
+    case "tablet":
+      return (
+        <g>
+          <rect x="6" y="100" width="28" height="30" rx="3.6" fill="#1b1e30" stroke={BORDE} strokeWidth="2" />
+          <rect x="9" y="103" width="22" height="24" rx="1.6" fill="#28b5c9" />
+          <path d="M12 121 L17 114 L21 118 L28 108" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="28" cy="108" r="1.6" fill="#ffd166" />
+        </g>
+      );
     case "celular":
       return (
         <g>
@@ -926,16 +1207,43 @@ function EfectoDelante({ ef }: { ef: Efectos }) {
 
 /* ── Cuerpo ────────────────────────────────────────────────────────────────── */
 
-/** Un brazo: manga de trazo grueso con su contorno, y la mano. Cuelga del hombro. */
-function Brazo({ lado, ropa, piel, lleva }: { lado: "i" | "d"; ropa: string; piel: string; lleva?: ReactNode }) {
+/**
+ * Un brazo: manga de trazo grueso con su contorno, y la mano. Cuelga del hombro.
+ *
+ * `parte` lo parte en dos capas: la manga va detrás del torso (sale del hombro) y la mano,
+ * con lo que lleva, va **delante** de todo, para que la cámara o el micrófono no queden
+ * escondidos detrás del cuerpo. Las dos capas usan la misma animación y el mismo punto de
+ * giro (`transform-box: view-box`), así que se mueven juntas.
+ */
+function Brazo({
+  lado,
+  ropa,
+  piel,
+  lleva,
+  parte = "todo",
+}: {
+  lado: "i" | "d";
+  ropa: string;
+  piel: string;
+  lleva?: ReactNode;
+  parte?: "todo" | "manga" | "mano";
+}) {
   const d = lado === "i" ? "M40 95 Q29 101 28 118" : "M80 95 Q91 101 92 118";
   const mano = lado === "i" ? 28 : 92;
   return (
     <g className={`pj-brazo-${lado}`}>
-      <path d={d} stroke={BORDE} strokeWidth="14.6" fill="none" strokeLinecap="round" />
-      <path d={d} stroke={ropa} strokeWidth="10" fill="none" strokeLinecap="round" />
-      {lleva}
-      <circle cx={mano} cy="123" r="6" fill={piel} stroke={BORDE} strokeWidth="2.2" />
+      {parte !== "mano" && (
+        <>
+          <path d={d} stroke={BORDE} strokeWidth="14.6" fill="none" strokeLinecap="round" />
+          <path d={d} stroke={ropa} strokeWidth="10" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {parte !== "manga" && (
+        <>
+          {lleva}
+          <circle cx={mano} cy="123" r="6" fill={piel} stroke={BORDE} strokeWidth="2.2" />
+        </>
+      )}
     </g>
   );
 }
@@ -983,7 +1291,12 @@ function PersonajeSvgBase({
   const piel = PIELES[p.piel] ?? PIELES[0];
   const pelo = COLORES_PELO[p.colorPelo] ?? COLORES_PELO[0];
   const acento = COLORES_ROPA[p.colorRopa] ?? COLORES_ROPA[0];
-  const ropa = p.ropa === "club" || p.ropa === "constante" ? NOCHE : p.ropa === "titan" ? "#5b6584" : p.ropa === "influyente" ? "#b04dd8" : acento;
+  const ropa =
+    p.ropa === "club" || p.ropa === "constante" ? NOCHE
+    : p.ropa === "titan" ? "#5b6584"
+    : p.ropa === "influyente" ? "#b04dd8"
+    : p.ropa === "mezclilla" ? "#3f6aa8"
+    : acento;
   const ef = efectosDe(p);
   const uid = `pj${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const oreja = p.forma === "redonda" ? 28 : 31;
@@ -992,7 +1305,7 @@ function PersonajeSvgBase({
   const estilo = retraso ? ({ "--pj-r": `${retraso}s` } as CSSProperties) : undefined;
   const colorVello = p.pelo === "calvo" || p.pelo === "rapado" ? "#3a2a20" : pelo;
   // Con gorra, gorro o sombrero, el pelo de arriba no se ve; el de los lados (melenas), sí.
-  const tapaPelo = p.cabeza === "gorra" || p.cabeza === "gorro" || p.cabeza === "sombrero" || p.cabeza === "safari";
+  const tapaPelo = ["gorra", "gorro", "sombrero", "safari", "boina", "gorrareves"].includes(p.cabeza);
   const cejaGruesa = p.ojos === "cejudos";
   const rubor = p.sexo === "mujer" ? 0.45 : 0.3;
 
@@ -1032,7 +1345,7 @@ function PersonajeSvgBase({
           <g className="pj-cuerpo">
             <Pierna lado="i" />
             <Pierna lado="d" />
-            <Brazo lado="i" ropa={ropa} piel={piel} lleva={<ExtraMano tipo={p.mano} />} />
+            <Brazo lado="i" ropa={ropa} piel={piel} parte="manga" />
             <rect x="53" y="80" width="14" height="12" rx="3" fill={tono(piel, -0.18)} />
             <Ropa tipo={p.ropa} color={ropa} />
             <Brazo lado="d" ropa={ropa} piel={piel} />
@@ -1077,6 +1390,8 @@ function PersonajeSvgBase({
           )}
           <ExtraCabeza tipo={p.cabeza} colorRopa={acento} />
         </g>
+        {/* La mano izquierda con lo que lleva, encima de todo (también del pelo largo). */}
+        {!soloCara && <Brazo lado="i" ropa={ropa} piel={piel} parte="mano" lleva={<ExtraMano tipo={p.mano} />} />}
       </g>
       <EfectoDelante ef={ef} />
     </svg>

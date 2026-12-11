@@ -36,6 +36,7 @@ export const PEINADOS = [
   "corto", "lado", "degradado", "cresta", "rapado", "rizado", "calvo",
   "largo", "melena", "ondas", "coleta", "trenzas", "mono",
   "afro", "rastas", "chongo", "bob", "chonguitos", "flequillo",
+  "tupe", "despeinado", "media", "colitas", "trenzalado",
 ] as const;
 export const OJOS = ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "pestanas", "delineados", "brillantes", "dormilones"] as const;
 export const BOCAS = ["sonrisa", "risa", "abierta", "neutra", "labios", "beso", "lengua", "sonrisota"] as const;
@@ -43,13 +44,15 @@ export const VELLOS = ["ninguno", "bigote", "barba", "candado"] as const;
 export const ROPAS = [
   "camiseta", "sudadera", "camisa", "chaqueta", "saco", "blusa", "vestido", "club",
   "constante", "influyente", "titan",
+  "rayas", "deportiva", "mezclilla", "hawaiana", "overol", "sueter",
 ] as const;
 export const CABEZAS = [
   "ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "lazo", "diadema",
   "brote", "safari", "estrella", "leyenda",
+  "bandana", "boina", "visera", "flor", "gorrareves",
 ] as const;
-export const CARAS = ["ninguno", "lentes", "redondos", "sol", "pecas", "aretes", "referente"] as const;
-export const MANOS = ["ninguno", "celular", "camara", "microfono", "claqueta", "cafe"] as const;
+export const CARAS = ["ninguno", "lentes", "redondos", "sol", "pecas", "aretes", "referente", "gamer", "vr", "curita", "lunar"] as const;
+export const MANOS = ["ninguno", "celular", "camara", "microfono", "claqueta", "cafe", "laptop", "trofeo", "aroluz", "billetes", "control", "tablet"] as const;
 
 export type Sexo = (typeof SEXOS)[number];
 
@@ -113,22 +116,22 @@ export const PERMITIDO: Record<Sexo, {
   cara: readonly (typeof CARAS)[number][];
 }> = {
   hombre: {
-    pelo: ["corto", "lado", "degradado", "cresta", "rapado", "rizado", "afro", "rastas", "chongo", "calvo"],
+    pelo: ["corto", "lado", "degradado", "tupe", "despeinado", "cresta", "rapado", "rizado", "media", "afro", "rastas", "chongo", "calvo"],
     ojos: ["puntos", "grandes", "felices", "guino", "serios", "cejudos", "brillantes", "dormilones"],
     boca: ["sonrisa", "risa", "abierta", "neutra", "sonrisota", "lengua"],
     vello: ["ninguno", "bigote", "barba", "candado"],
-    ropa: ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "club", "constante", "influyente", "titan"],
-    cabeza: ["ninguno", "gorra", "gorro", "sombrero", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
-    cara: ["ninguno", "lentes", "redondos", "sol", "pecas", "referente"],
+    ropa: ["camiseta", "sudadera", "camisa", "chaqueta", "saco", "rayas", "deportiva", "mezclilla", "hawaiana", "overol", "sueter", "club", "constante", "influyente", "titan"],
+    cabeza: ["ninguno", "gorra", "gorrareves", "gorro", "sombrero", "boina", "bandana", "visera", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
+    cara: ["ninguno", "lentes", "redondos", "sol", "gamer", "vr", "pecas", "curita", "lunar", "referente"],
   },
   mujer: {
-    pelo: ["largo", "melena", "ondas", "coleta", "trenzas", "mono", "bob", "chonguitos", "flequillo", "afro", "rastas", "rizado"],
+    pelo: ["largo", "melena", "ondas", "coleta", "trenzas", "trenzalado", "colitas", "mono", "bob", "media", "chonguitos", "flequillo", "afro", "rastas", "rizado"],
     ojos: ["pestanas", "delineados", "brillantes", "puntos", "grandes", "felices", "guino", "dormilones"],
     boca: ["sonrisa", "labios", "beso", "risa", "abierta", "sonrisota", "lengua"],
     vello: ["ninguno"],
-    ropa: ["camiseta", "blusa", "vestido", "sudadera", "chaqueta", "club", "constante", "influyente", "titan"],
-    cabeza: ["ninguno", "lazo", "diadema", "gorra", "gorro", "sombrero", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
-    cara: ["ninguno", "aretes", "lentes", "redondos", "sol", "pecas", "referente"],
+    ropa: ["camiseta", "blusa", "vestido", "sudadera", "chaqueta", "rayas", "deportiva", "mezclilla", "hawaiana", "overol", "sueter", "club", "constante", "influyente", "titan"],
+    cabeza: ["ninguno", "lazo", "diadema", "flor", "gorra", "gorrareves", "gorro", "sombrero", "boina", "bandana", "visera", "audifonos", "corona", "brote", "safari", "estrella", "leyenda"],
+    cara: ["ninguno", "aretes", "lentes", "redondos", "sol", "gamer", "vr", "pecas", "curita", "lunar", "referente"],
   },
 };
 
@@ -152,6 +155,11 @@ export const NOMBRES: Record<string, string> = {
   gorra: "Gorra", gorro: "Gorro", sombrero: "Sombrero", audifonos: "Audífonos", corona: "Corona",
   lazo: "Moño", diadema: "Diadema",
   lentes: "Lentes", redondos: "Redondos", sol: "De sol", pecas: "Pecas", aretes: "Aretes",
+  tupe: "Tupé", despeinado: "Despeinado", media: "Media melena", colitas: "Colitas", trenzalado: "Trenza de lado",
+  rayas: "Rayas", deportiva: "Jersey", mezclilla: "Mezclilla", hawaiana: "Hawaiana", overol: "Overol", sueter: "Suéter",
+  bandana: "Bandana", boina: "Boina", visera: "Visera", flor: "Flor", gorrareves: "Gorra al revés",
+  gamer: "Pixel", vr: "Lentes VR", curita: "Curita", lunar: "Lunar",
+  laptop: "Laptop", trofeo: "Trofeo", aroluz: "Aro de luz", billetes: "Billetes", control: "Control", tablet: "Tablet",
   celular: "Celular", camara: "Cámara", microfono: "Micrófono", claqueta: "Claqueta", cafe: "Café",
 };
 

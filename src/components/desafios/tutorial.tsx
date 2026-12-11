@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Flame, GraduationCap, ImagePlus, Lock, Plus, RotateCcw, TrendingUp, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Volume2, VolumeX, Flame, GraduationCap, ImagePlus, Lock, Plus, RefreshCw, RotateCcw, X } from "lucide-react";
 import { PERSONAJE_DIEGO, personajeAlAzar, type Personaje } from "@/lib/personaje";
 import { abreviar, entero } from "@/lib/desafios";
-import { sonar, type Sonido } from "@/lib/sonidos";
+import { sonar, sonidoActivo, type Sonido } from "@/lib/sonidos";
+import VOZ from "@/lib/tutorial-voz.json";
 import { cn } from "@/lib/utils";
 import { PersonajeSvg } from "./personaje";
 import { RedIcon } from "./red-icon";
@@ -213,7 +214,7 @@ function pasos(): Paso[] {
     },
     {
       titulo: "1 · Da de alta tu página",
-      dice: "En «Mis páginas» le picas a «Agregar página». Eliges la red, pegas el enlace de tu perfil y escribes cuántos seguidores tienes hoy. Le das a guardar… ¡y ya ganas tus primeras insignias!",
+      dice: "En «Mis páginas» le picas a «Agregar página» y pegas el enlace de tu perfil. Nosotros sacamos solos tu foto y tus seguidores. Le das a guardar… ¡y ya ganas tus primeras insignias!",
       enlace: { href: "/desafios/paginas", texto: "Ir a Mis páginas" },
       guion: [
         { en: 200, mano: [82, 22], dice: "Aquí le picas" },
@@ -221,7 +222,7 @@ function pasos(): Paso[] {
         { en: 1700, mano: [32, 40], dice: "Elige la red" },
         { en: 2400, clic: true },
         { en: 2900, mano: [62, 54], dice: "Pega tu enlace" },
-        { en: 4700, mano: [42, 67], dice: "Tus seguidores de hoy" },
+        { en: 4700, mano: [42, 67], dice: "Se leen solos" },
         { en: 6000, mano: [22, 82], dice: "Y a guardar" },
         { en: 6700, clic: true, suena: "guardado" },
         { en: 7300, suena: "logro", dice: "" },
@@ -246,9 +247,19 @@ function pasos(): Paso[] {
               <div className="min-h-7 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px]">
                 <Tecleo texto="tiktok.com/@diegocabreramonetizacion" activo={f >= 4} cada={40} />
               </div>
-              <div className="min-h-8 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 font-[family-name:var(--font-titulos)] text-sm tabular-nums">
-                <Tecleo texto="343,700" activo={f >= 5} cada={110} />
-              </div>
+              {f >= 5 ? (
+                <div className="tut-entra flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] px-2 py-1.5">
+                  <span className="overflow-hidden rounded-full bg-white/10"><PersonajeSvg personaje={PERSONAJE_DIEGO} tamano={24} soloCara /></span>
+                  <span className="flex-1 text-[11px]">
+                    <strong className="text-[var(--ink-0)]">Diego Cabrera 22</strong>
+                    <span className="block text-emerald-300">343,800 seguidores · leído de TikTok</span>
+                  </span>
+                </div>
+              ) : (
+                <div className="min-h-8 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] text-[var(--ink-3)]">
+                  {f >= 4 ? "Leyendo tu página…" : "Seguidores"}
+                </div>
+              )}
               <BotonSim pulsado={f === 6}>Guardar página</BotonSim>
             </div>
           )}
@@ -258,7 +269,7 @@ function pasos(): Paso[] {
                 <RedIcon red="TIKTOK" className="h-7 w-7" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold">@diegocabreramonetizacion</p>
-                  <p className="text-[11px] text-[var(--ink-3)]">343,700 seguidores</p>
+                  <p className="text-[11px] text-[var(--ink-3)]">343,800 seguidores</p>
                 </div>
               </div>
               {f >= 8 && (
@@ -280,13 +291,13 @@ function pasos(): Paso[] {
     },
     {
       titulo: "2 · Anota cómo vas creciendo",
-      dice: "Cada vez que crezcas, entra a tu página y pica «Anotar avance». Escribes tus seguidores de hoy y se guarda en tu historial: la gráfica sube y todos ven tu progreso.",
+      dice: "Cada vez que entras a «Mis páginas», tus cifras se actualizan solas desde la red (o pica «Actualizar»). Cada avance se guarda en tu historial: la gráfica sube y todos ven tu progreso.",
       guion: [
         { en: 300, mano: [80, 24], dice: "Aquí le picas" },
         { en: 1200, clic: true },
-        { en: 1800, mano: [40, 66], dice: "Tus seguidores de hoy" },
-        { en: 3300, mano: [88, 66], dice: "Guardar" },
-        { en: 4000, clic: true, suena: "guardado", dice: "" },
+        { en: 1800, dice: "Se lee de YouTube" },
+        { en: 3300 },
+        { en: 4000, suena: "guardado", dice: "" },
         { en: 4400 },
       ],
       pinta: (f) => {
@@ -306,7 +317,7 @@ function pasos(): Paso[] {
                 </p>
               </div>
               <BotonSim pulsado={f === 1} oro={false}>
-                <TrendingUp className="h-3 w-3" /> Anotar avance
+                <RefreshCw className={cn("h-3 w-3", f >= 1 && f < 5 && "animate-spin")} /> Actualizar
               </BotonSim>
             </div>
             <svg viewBox="0 0 100 42" className="mt-2 h-20 w-full" preserveAspectRatio="none" aria-hidden>
@@ -315,12 +326,7 @@ function pasos(): Paso[] {
             </svg>
             <p className="text-[10px] text-[var(--ink-3)]">Sus avances de los últimos meses</p>
             {f >= 1 && f < 5 && (
-              <div className="tut-entra mt-2 flex items-center gap-2">
-                <div className="min-h-9 flex-1 rounded-lg border border-[var(--oro)]/50 bg-black/30 px-2 py-1.5 font-[family-name:var(--font-titulos)] tabular-nums">
-                  <Tecleo texto="165,000" activo={f >= 2} cada={130} />
-                </div>
-                <BotonSim pulsado={f === 4}>Guardar</BotonSim>
-              </div>
+              <p className="tut-entra mt-2 text-[11px] text-[var(--ink-3)]">Leyendo tu canal de YouTube…</p>
             )}
             {f >= 5 && (
               <p className="tut-logro mt-2 w-fit rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
@@ -599,10 +605,71 @@ function Simulacion({ paso }: { paso: Paso }) {
   );
 }
 
+/** Se recuerda en el navegador si la persona silenció a Diego. */
+const CLAVE_VOZ = "desafios:voz-tutorial";
+
+/** El audio con la voz de Diego para un texto (lo genera `scripts/voz-tutorial.mts`). */
+const vozDe = (texto: string) => {
+  const e = (VOZ as { texto: string; archivo: string }[]).find((v) => v.texto === texto);
+  return e ? `/desafios/voz/${e.archivo}` : null;
+};
+
 export function Tutorial() {
   const [abierto, setAbierto] = useState(false);
   const [i, setI] = useState(0);
   const [lista] = useState(pasos);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [hablando, setHablando] = useState(false);
+  const [conVoz, setConVoz] = useState(() => {
+    try {
+      return typeof window === "undefined" || localStorage.getItem(CLAVE_VOZ) !== "no";
+    } catch {
+      return true;
+    }
+  });
+  // El navegador no deja sonar sin un toque: entonces se ofrece «Escuchar a Diego».
+  const [bloqueado, setBloqueado] = useState(false);
+
+  const callar = useCallback(() => {
+    audio.current?.pause();
+    audio.current = null;
+    setHablando(false);
+  }, []);
+
+  const hablar = useCallback(
+    (texto: string) => {
+      callar();
+      const src = vozDe(texto);
+      if (!src || !conVoz || !sonidoActivo()) return;
+      const a = new Audio(src);
+      audio.current = a;
+      a.onplaying = () => setHablando(true);
+      a.onended = a.onpause = () => setHablando(false);
+      a.play().then(
+        () => setBloqueado(false),
+        () => setBloqueado(true),
+      );
+    },
+    [callar, conVoz],
+  );
+
+  // Diego dice cada paso al llegar a él (y se calla al cerrar).
+  useEffect(() => {
+    if (!abierto) return;
+    const t = window.setTimeout(() => hablar(lista[i].dice), 250);
+    return () => window.clearTimeout(t);
+  }, [abierto, i, lista, hablar]);
+  useEffect(() => () => audio.current?.pause(), []);
+
+  function cambiarVoz() {
+    const sig = !conVoz;
+    setConVoz(sig);
+    try {
+      localStorage.setItem(CLAVE_VOZ, sig ? "si" : "no");
+    } catch {}
+    if (!sig) callar();
+  }
+  const hayVoz = !!vozDe(lista[i]?.dice ?? "");
 
   // La primera vez en este navegador, se abre solo (un instante después de cargar).
   useEffect(() => {
@@ -630,6 +697,8 @@ export function Tutorial() {
     } catch {
       /* nada */
     }
+    audio.current?.pause();
+    audio.current = null;
     setAbierto(false);
   }, []);
 
@@ -661,6 +730,20 @@ export function Tutorial() {
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/65 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Cómo funciona Desafíos">
       <div className="des-panel animate-fade-in relative w-full max-w-3xl overflow-hidden rounded-[26px] p-4 sm:p-6">
         <div className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-[var(--oro)]/10 blur-3xl" />
+        {hayVoz && (
+          <button
+            type="button"
+            onClick={() => (bloqueado && conVoz ? hablar(paso.dice) : cambiarVoz())}
+            className={cn(
+              "focus-ring absolute top-3 right-32 z-10 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition hover:bg-white/5",
+              bloqueado && conVoz ? "animate-pulse text-[var(--oro-claro)]" : "text-[var(--ink-3)] hover:text-white",
+            )}
+            aria-label={conVoz ? "Silenciar a Diego" : "Escuchar a Diego"}
+          >
+            {conVoz ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {bloqueado && conVoz ? "Escuchar a Diego" : conVoz ? "Voz" : "Sin voz"}
+          </button>
+        )}
         <button
           type="button"
           onClick={cerrar}
@@ -681,9 +764,17 @@ export function Tutorial() {
               {paso.dice}
               <span className="absolute -bottom-2 left-8 h-4 w-4 rotate-45 bg-white max-md:top-6 max-md:-left-2 max-md:bottom-auto" />
             </div>
-            <div className="rol-habla order-1 shrink-0 md:order-2">
+            <div className={cn("rol-habla order-1 shrink-0 md:order-2", hablando && "tut-hablando")}>
               <PersonajeSvg personaje={PERSONAJE_DIEGO} tamano={112} animado="vivo" titulo="Diego, del Club de Monetización" className="max-md:w-[84px]" />
-              <p className="-mt-1 text-center text-[11px] font-semibold text-[var(--oro-claro)]">Diego</p>
+              <p className="-mt-1 text-center text-[11px] font-semibold text-[var(--oro-claro)]">
+                {hablando ? (
+                  <span className="tut-ondas inline-flex items-center gap-1">
+                    Diego <i /><i /><i />
+                  </span>
+                ) : (
+                  "Diego"
+                )}
+              </p>
             </div>
           </div>
           <div key={`i${i}`} className="tutorial-ilustracion min-h-[280px]">

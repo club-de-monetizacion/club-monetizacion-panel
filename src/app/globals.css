@@ -740,6 +740,8 @@ h1, h2, h3 {
 
 
 /* Lo que lleva en la mano: la luz de «grabando» parpadea */
+.pj-aro { filter: drop-shadow(0 0 3px #fff6d8); animation: pj-aro 2.4s ease-in-out infinite; }
+@keyframes pj-aro { 50% { opacity: 0.75; } }
 .pj-rec, .esc-rec { animation: esc-rec 1.2s steps(2, jump-none) infinite; }
 @keyframes esc-rec { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
@@ -1299,6 +1301,13 @@ a, button, [role="button"], [role="menuitem"], input, select, textarea, label {
   font-size: 11px; font-weight: 800; color: #1a1200; background: linear-gradient(90deg, #f2c14e, #e2b13c);
   box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.6); animation: tutorial-bocadillo 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
+.tut-hablando > svg { animation: tut-habla 0.42s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes tut-habla { from { transform: translateY(0) scale(1); } to { transform: translateY(-2px) scale(1.015, 0.99); } }
+.tut-ondas i { display: inline-block; width: 3px; height: 9px; border-radius: 2px; background: var(--oro-claro); animation: tut-onda-voz 0.6s ease-in-out infinite; }
+.tut-ondas i:nth-child(2) { animation-delay: 0.15s; }
+.tut-ondas i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tut-onda-voz { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .tut-hablando > svg, .tut-ondas i { animation: none; } }
 .tut-etiqueta-izq { left: auto; right: 4px; }
 .tut-pulsado { transform: scale(0.9); filter: brightness(1.25); box-shadow: 0 0 0 4px rgba(242, 193, 78, 0.35); }
 .tut-entra { animation: tutorial-entra 0.35s ease-out both; }
@@ -1432,4 +1441,25 @@ a, button, [role="button"], [role="menuitem"], input, select, textarea, label {
   .pj-estela-gota, .pj-estela-raya, .pj-destello-punto, .pj-aura, .pj-capa, .pj-llama, .pj-leyenda,
   .pj-estrella, .pj-brote, .pj-reflejo, .pj-rayo, .pj-lentejuela, .pj-chispa-aura { animation: none !important; }
   .pj-destello-punto, .pj-estela-gota { opacity: 1; }
+}
+
+/* ── LAS SALAS DE CLASE (salas.tsx) ─────────────────────────────────────── */
+.sala-alumno { transition: transform 0.2s ease; }
+.sala-alumno:hover { transform: translateY(-3px); }
+.sala-mio > span > svg { filter: drop-shadow(0 0 6px rgba(242, 193, 78, 0.85)); }
+.sala-levanta .pj .pj-brazo-d { animation: pj-saluda 0.8s ease-in-out infinite !important; }
+.sala-escribe { animation: sala-escribe 0.7s ease-out both; }
+@keyframes sala-escribe { from { clip-path: inset(0 100% 0 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.sala-estrella { animation: sala-titila 2.4s ease-in-out infinite; }
+@keyframes sala-titila { 50% { opacity: 0.2; } }
+.sala-neon { filter: drop-shadow(0 0 6px #ff5d9e); animation: sala-titila 3.2s steps(2, jump-none) infinite; }
+.sala-aro { filter: drop-shadow(0 0 8px #fff6d8); }
+.sala-foco { animation: sala-foco 6s ease-in-out infinite alternate; }
+@keyframes sala-foco { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.sala-parpadea { animation: sala-color 4s ease-in-out infinite; }
+@keyframes sala-color { 0%, 100% { fill: #1a1530; } 33% { fill: #3a1a6a; } 66% { fill: #5a3a00; } }
+.sala-confeti { animation: sala-confeti 6s linear infinite; transform-box: fill-box; }
+@keyframes sala-confeti { from { transform: translateY(0) rotate(0); } to { transform: translateY(760px) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sala-escribe, .sala-estrella, .sala-neon, .sala-foco, .sala-parpadea, .sala-confeti, .sala-levanta .pj .pj-brazo-d { animation: none !important; }
 }

@@ -262,7 +262,7 @@ function TarjetaPublica({ c, esEquipo, ocultos }: { c: CuentaVista; esEquipo: bo
         {!ocultos && <Sparkline puntos={h} className="h-10 w-full max-w-48" />}
         {c.leidoDeLaRed && (
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-emerald-400">
-            <BadgeCheck className="h-3.5 w-3.5" /> Leído de YouTube
+            <BadgeCheck className="h-3.5 w-3.5" /> Leído de {RED_INFO[c.red].nombre}
           </span>
         )}
       </div>

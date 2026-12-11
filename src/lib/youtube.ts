@@ -1,13 +1,10 @@
 /**
  * Leer los seguidores de un canal de YouTube con la API pública de Google.
  *
- * Es la única red de las cuatro que lo permite sin que la persona autorice nada:
- * Instagram, Facebook y TikTok solo entregan esos datos a apps aprobadas por ellas y
- * con el permiso de cada dueño, y rascar sus páginas va contra sus condiciones. Esas
- * tres se anotan a mano.
+ * La usa `extractor-redes.ts` cuando hay clave, porque da la cifra exacta; sin clave, el
+ * extractor lee la página pública del canal (cifra redondeada, «165K»).
  *
- * Necesita `YOUTUBE_API_KEY` (una clave de la API de datos de YouTube v3, gratuita). Si
- * no está, `youtubeDisponible()` es falso y la pantalla no ofrece el botón.
+ * Necesita `YOUTUBE_API_KEY` (una clave de la API de datos de YouTube v3, gratuita).
  */
 
 export const youtubeDisponible = () => !!process.env.YOUTUBE_API_KEY;

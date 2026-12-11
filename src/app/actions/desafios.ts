@@ -23,7 +23,7 @@ import {
   normalizarUrlCuenta,
   puntosTotales,
 } from "@/lib/desafios";
-import { leerCanalYoutube } from "@/lib/youtube";
+import { leerPagina, leerVideo, type VideoLeido } from "@/lib/extractor-redes";
 import { nivelRequerido, personajeSchema } from "@/lib/personaje";
 import { CLAVE_MANTENIMIENTO, estadoMantenimiento } from "@/lib/mantenimiento";
 import { diaDeAnimo } from "@/lib/desafios-data";
@@ -260,20 +260,52 @@ export async function agregarCuenta(entrada: z.input<typeof cuentaSchema>): Prom
   });
   if (repetida) return { error: "Ya diste de alta esa página" };
 
+  // Se intenta leer de la red: si contesta, manda su cifra (y su foto, si no subió una).
+  // Si no, vale lo que escribió la persona, como antes.
+  const lectura = await leerPagina(red, norm.url);
+  const leida = lectura.ok ? lectura.datos : null;
+  const cifra = leida?.seguidores ?? seguidores;
+
   const cuenta = await prisma.cuentaSocial.create({
     data: {
       perfilId: perfil.id,
       red,
       nombre,
       url: norm.url,
-      seguidores,
-      foto: foto ?? null,
-      avances: { create: { seguidores } },
+      seguidores: cifra,
+      foto: foto ?? leida?.foto ?? null,
+      leidoDeLaRed: leida ? new Date() : null,
+      avances: { create: { seguidores: cifra, nota: leida ? `Leído de ${RED_INFO[red].nombre}` : null } },
     },
   });
   const nuevos = await concederAlcanzados(perfil.id);
   refrescar();
   return { success: true, id: cuenta.id, nuevos };
+}
+
+export type VistaPreviaPagina = {
+  nombre: string | null;
+  foto: string | null;
+  seguidores: number;
+  redondeado: boolean;
+};
+
+/**
+ * Lo que se ve al pegar el enlace en «Agregar página»: nombre, foto y seguidores leídos de
+ * la red, antes de guardar. No guarda nada.
+ */
+export async function verPaginaPublica(
+  red: RedSocial,
+  url: string,
+): Promise<{ error: string } | { success: true; pagina: VistaPreviaPagina }> {
+  await requireSesionDesafios();
+  if (!REDES.includes(red)) return { error: "Red no válida" };
+  const norm = normalizarUrlCuenta(String(url).slice(0, 300), red);
+  if (!norm) return { error: `Ese enlace no es de ${RED_INFO[red].nombre}` };
+  const r = await leerPagina(red, norm.url);
+  if (!r.ok) return { error: r.error };
+  const { nombre, foto, seguidores, redondeado } = r.datos;
+  return { success: true, pagina: { nombre, foto, seguidores, redondeado } };
 }
 
 const edicionCuentaSchema = z.object({
@@ -328,17 +360,13 @@ export async function registrarAvance(
   if (!datos.success) return { error: primerError(datos.error) };
   const { seguidores, nota } = datos.data;
 
-  // Una cifra de YouTube leída de la red no se pisa a mano: si no, el sello de
-  // «dato leído de YouTube» dejaría de significar algo.
-  if (cuenta.leidoDeLaRed) {
-    return { error: "Esta página se lee sola de YouTube. Usa «Actualizar desde YouTube»." };
-  }
   if (seguidores === cuenta.seguidores && !nota) {
     return { error: "Es la misma cifra que ya tenías" };
   }
 
   await prisma.$transaction([
-    prisma.cuentaSocial.update({ where: { id: cuentaId }, data: { seguidores } }),
+    // Anotada a mano, la cifra pierde el sello de «leído de la red».
+    prisma.cuentaSocial.update({ where: { id: cuentaId }, data: { seguidores, leidoDeLaRed: null } }),
     prisma.avanceCuenta.create({ data: { cuentaId, seguidores, nota: nota || null } }),
   ]);
   const nuevos = await concederAlcanzados(perfil.id);
@@ -346,32 +374,57 @@ export async function registrarAvance(
   return { success: true, nuevos };
 }
 
-/** Lee los seguidores de un canal de YouTube directamente de YouTube. */
-export async function actualizarDesdeYoutube(cuentaId: string): Promise<Resultado> {
+/**
+ * Lee de la red los seguidores (y la foto, si la página no tiene) y anota el avance. Devuelve
+ * también los videos recientes con sus vistas cuando la red los enseña (TikTok), para
+ * sugerir qué reto de video ya se puede reclamar.
+ */
+export async function actualizarDesdeLaRed(
+  cuentaId: string,
+): Promise<Resultado & { videos?: VideoLeido[] }> {
   const { perfil, cuenta } = await miCuenta(cuentaId);
-  if (cuenta.red !== "YOUTUBE") return { error: "Solo funciona con canales de YouTube" };
-
-  const lectura = await leerCanalYoutube(cuenta.url);
+  const lectura = await leerPagina(cuenta.red, cuenta.url);
   if (!lectura.ok) return { error: lectura.error };
 
-  const { seguidores, foto } = lectura.canal;
+  const { seguidores, foto, videos } = lectura.datos;
   await prisma.$transaction([
     prisma.cuentaSocial.update({
       where: { id: cuentaId },
       data: {
         seguidores,
         leidoDeLaRed: new Date(),
-        // Se respeta la foto que la persona ya puso; si no tiene, se usa la del canal.
+        // Se respeta la foto que la persona ya puso; si no tiene, se usa la de la red.
         ...(!cuenta.foto && foto ? { foto } : {}),
       },
     }),
     ...(seguidores !== cuenta.seguidores
-      ? [prisma.avanceCuenta.create({ data: { cuentaId, seguidores, nota: "Leído de YouTube" } })]
+      ? [prisma.avanceCuenta.create({ data: { cuentaId, seguidores, nota: `Leído de ${RED_INFO[cuenta.red].nombre}` } })]
       : []),
   ]);
   const nuevos = await concederAlcanzados(perfil.id);
-  refrescar();
-  return { success: true, nuevos };
+  if (seguidores !== cuenta.seguidores || (!cuenta.foto && foto) || nuevos.length) refrescar();
+  return { success: true, nuevos, videos };
+}
+
+/** El nombre de antes, por si alguna pestaña abierta lo llama todavía. */
+export async function actualizarDesdeYoutube(cuentaId: string) {
+  return actualizarDesdeLaRed(cuentaId);
+}
+
+/**
+ * Las vistas de un video, leídas de la red, para enseñarlas al pegar el enlace al reclamar.
+ * No guarda nada.
+ */
+export async function verVideoPublico(
+  cuentaId: string,
+  enlaceBruto: string,
+): Promise<{ error: string } | { success: true; vistas: number; titulo: string | null }> {
+  const { cuenta } = await miCuenta(cuentaId);
+  const enlace = normalizarEnlaceVideo(String(enlaceBruto).slice(0, 500), cuenta.red);
+  if (!enlace) return { error: `Ese enlace no es un video de ${RED_INFO[cuenta.red].nombre}` };
+  const r = await leerVideo(cuenta.red, enlace, cuenta.url);
+  if (!r.ok) return { error: r.error };
+  return { success: true, vistas: r.datos.vistas, titulo: r.datos.titulo ?? null };
 }
 
 /* ── Reclamar un video ─────────────────────────────────────────────────────── */
@@ -462,7 +515,9 @@ const videoSchema = z.object({
 export async function reclamarVideo(entrada: z.input<typeof videoSchema>): Promise<Resultado> {
   const datos = videoSchema.safeParse(entrada);
   if (!datos.success) return { error: primerError(datos.error) };
-  const { cuentaId, umbral, captura, nota } = datos.data;
+  const { cuentaId, captura } = datos.data;
+  let { umbral } = datos.data;
+  let nota = datos.data.nota;
   // La página tiene que ser de quien reclama: `miCuenta` lo comprueba.
   const { perfil, cuenta } = await miCuenta(cuentaId);
 
@@ -471,6 +526,20 @@ export async function reclamarVideo(entrada: z.input<typeof videoSchema>): Promi
   const enlace = normalizarEnlaceVideo(datos.data.enlace, cuenta.red);
   if (!enlace) {
     return { error: `Ese enlace no es un video de ${RED_INFO[cuenta.red].nombre}. Pega el enlace del video, no el de tu página.` };
+  }
+
+  // Si la red enseña las vistas, se comprueban: no llega → no se concede; pasó de largo →
+  // se concede el escalón más alto que alcanzó. Si no las enseña, vale la palabra (y la
+  // captura) de la persona, como antes, y el equipo revisa.
+  const vistas = await leerVideo(cuenta.red, enlace, cuenta.url);
+  if (vistas.ok) {
+    const n = vistas.datos.vistas;
+    if (n < umbral) {
+      return { error: `Ese video tiene ${n.toLocaleString("es-MX")} vistas: todavía no llega a ${umbral.toLocaleString("es-MX")}.` };
+    }
+    umbral = Math.max(...ESCALERA_VISTAS.filter((u) => u <= n));
+    const sello = `Vistas leídas de ${RED_INFO[cuenta.red].nombre}: ${n.toLocaleString("es-MX")}`;
+    nota = nota ? `${nota} · ${sello}` : sello;
   }
 
   // El formato: solo existe en YouTube, y tiene que cuadrar con el enlace (los Shorts llevan

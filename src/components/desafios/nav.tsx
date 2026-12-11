@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Compass, Shirt, ShieldCheck, Target, Trophy, UserRound, Users, Wallet } from "lucide-react";
+import { Compass, GraduationCap, Shirt, ShieldCheck, Target, Trophy, UserRound, Users, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BotonTutorial } from "./tutorial";
 
 const ENLACES = [
   { ruta: "", texto: "Mi camino", Icono: Compass, exacto: true },
   { ruta: "/plaza", texto: "Plaza", Icono: Users },
+  { ruta: "/salas", texto: "Salas", Icono: GraduationCap },
   { ruta: "/retos", texto: "Retos", Icono: Target },
   { ruta: "/clasificacion", texto: "Clasificación", Icono: Trophy },
   { ruta: "/monetizacion", texto: "Monetización", Icono: Wallet },
